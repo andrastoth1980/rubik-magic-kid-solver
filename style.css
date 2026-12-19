@@ -3,7 +3,7 @@
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
 header h1 { font-size: 1.15rem; margin: 0; }
-header select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+header select, .autoopt select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
 main { max-width: 760px; margin: 0 auto; padding: 16px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
 h2 { margin: 0 0 8px; font-size: 1.3rem; }
@@ -136,3 +136,11 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 .cbtn i { flex: none; }
 
 .dot.lt { color: #1c2230; text-shadow: none; }
+
+.hexov { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; stroke: #fff; filter: drop-shadow(0 0 2px rgba(0,0,0,.8)); }
+.hexov.holding { stroke: #f3c77a; }
+.hexov.ok { stroke: #16a34a; }
+.hexov.mirror { transform: scaleX(-1); }
+
+.autoopt select { font: inherit; min-height: 40px; max-width: 100%; padding: 4px 8px; border-radius: 8px; border: 1px solid #c0c6d6; background: #fff; }
+.vid.corner .vstatus { top: 0; bottom: auto; }

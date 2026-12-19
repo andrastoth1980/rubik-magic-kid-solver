@@ -21,7 +21,15 @@
       perm = perm.map(function (_, q) { return perm[Fix.ROT[q]]; });
     }
     // azonos színű közép: a mintának is egyeznie kell (két eltérő oldal közepe csak ritkán hasonlít ennyire); távolabbi középnél szigorúbb a minta
-    return cd < 10 ? best < 28 : best < 14;
+    if (cd < 10 ? best < 28 : best < 14) return true;
+    // erős fényváltozásnál (pl. meleg lámpa) a színek elmozdulnak, de a cellák színosztálya (melyik kockaszínhez a legközelebbi) marad: legalább 8/9 egyezés valamelyik forgatásban
+    var ca = a.map(function (c) { return Vision.nominalGuess(c); }), cb = b.map(function (c) { return Vision.nominalGuess(c); }), pm = []; for (var q0 = 0; q0 < 9; q0++) pm.push(q0);
+    for (var r2 = 0; r2 < 4; r2++) {
+      var same = 0; for (var k2 = 0; k2 < 9; k2++) if (ca[k2] === cb[pm[k2]]) same++;
+      if (same >= 8) return true;
+      pm = pm.map(function (_, q) { return pm[Fix.ROT[q]]; });
+    }
+    return false;
   }
 
   /* A 6 mért közép hozzárendelése a 6 színhez (lapszámhoz): 6x6-os minimális költségű párosítás, így minden szín pontosan egyszer
@@ -80,10 +88,10 @@
 
   /* faces: 6 db 9 elemű RGB-minta tömb (érkezési sorrendben, tetszőleges negyedfordulatnyi forgatással).
      Visszaad: {ok:true, status:'valid'|'fixme', samples, state, margin, ids} vagy {ok:false, reason}. */
-  function solveFaces(faces) {
+  function solveFaces(faces, opts) {
     if (!Array.isArray(faces) || faces.length !== 6) return { ok: false, reason: 'input' };
-    var opts = matchCentres(faces.map(function (f) { return f[4]; }));
-    if (opts[0].cost / 6 > 70 || opts[0].max > 120) return { ok: false, reason: 'centres' };
+    var assigns = matchCentres(faces.map(function (f) { return f[4]; }));
+    if (assigns[0].cost / 6 > 70 || assigns[0].max > 120) return { ok: false, reason: 'centres' };
     function evalOpt(o) { var samples = arrange(faces, o.ids), cl = Vision.classify(samples); return { o: o, samples: samples, cl: cl, r: resolve(cl.labels) }; }
     function build(t, hit, status) {
       var ident = []; for (var i = 0; i < 54; i++) ident.push(i);
@@ -92,8 +100,8 @@
     }
     // az összes elég valószínű hozzárendelés érvényes állásait együtt nézzük: két különböző érvényes állás = többértelmű
     var hits = {}, nHits = 0, winner = null, cands = [];
-    for (var q = 0; q < opts.length; q++) {
-      var t = evalOpt(opts[q]);
+    for (var q = 0; q < assigns.length; q++) {
+      var t = evalOpt(assigns[q]);
       if (t.r.best1) cands.push({ t: t, h: t.r.best1 }); if (t.r.best2) cands.push({ t: t, h: t.r.best2 });
       t.r.valid.forEach(function (h) { var key = h.state.join(''); if (!hits[key]) { hits[key] = 1; nHits++; if (!winner) winner = { t: t, h: h }; } });
       if (nHits > 1) return { ok: false, reason: 'ambiguous' };
@@ -102,7 +110,7 @@
     // közel érvényes: az összes hozzárendelés legjobb tájolásai közül a legkisebb hibájú, ha egyértelműen jobb a következőnél
     cands.sort(function (x, y) { return x.h.score - y.h.score; });
     var c1 = cands[0], c2 = cands.filter(function (c) { return c.h.key !== (c1 && c1.h.key); })[0];
-    if (c1 && c1.h.score <= 10 && (!c2 || c2.h.score - c1.h.score >= 4)) return build(c1.t, c1.h, 'fixme'); // mérve: a hibás tájolások ennél rosszabb vagy kisebb különbségű pontot kapnak
+    if (!(opts && opts.strict) && c1 && c1.h.score <= 10 && (!c2 || c2.h.score - c1.h.score >= 4)) return build(c1.t, c1.h, 'fixme'); // mérve: a hibás tájolások ennél rosszabb vagy kisebb különbségű pontot kapnak
     return { ok: false, reason: 'unclear' };
   }
 

@@ -6,7 +6,7 @@
   var S = {
     screen: 'home', lang: 'en',
     stream: null, scanIdx: 0, scanned: [], pending: null,
-    auto: true, advOpen: false, free: true, freeFailed: false, freeToken: null, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.72, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
+    auto: true, advOpen: false, scanMode: 'free', freeFailed: false, freeToken: null, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.72, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
     state: null, paint: 0, view: null, solution: null, stepIdx: 0, token: null, playing: false
   };
   // beolvasási sorrend és a "felül lévő középső négyzet" lapja
@@ -112,16 +112,23 @@
   function scan() {
     stopPlay(); S.pending = null; // egy korábbi figyelmeztetés ne ragadjon be (pl. nyelvváltás után)
     var rescan = S.rescan != null, targetFace = S.rescan;
-    var free = S.free && !rescan; // szabad sorrend: a gép a középső színből ismeri fel az oldalt, a tájolást az érvényesség dönti el
+    var free = S.scanMode === 'free' && !rescan; // szabad sorrend: a gép a középső színből ismeri fel az oldalt, a tájolást az érvényesség dönti el
+    var corner = S.scanMode === 'corner' && !rescan; // sarok-nézet: egyszerre 3 oldal, 2 átellenes sarokból
+    var loose = free || corner; // nincs előírt oldal/tartás
     if (rescan) S.scanIdx = SCAN_ORDER.findIndex(function (o) { return o.f === targetFace; });
     else if (free) S.scanIdx = S.scanned.length;
-    var cur = free ? { f: null, top: null } : SCAN_ORDER[S.scanIdx];
+    else if (corner) S.scanIdx = Math.floor(S.scanned.length / 3);
+    var cur = loose ? { f: null, top: null } : SCAN_ORDER[S.scanIdx];
     // vezetett forgatás: melyik mozdulattal jön elő a következő oldal (szabványos tartás: zöld elöl, sárga felül)
-    var moveKey = rescan || free || S.scanIdx === 0 ? '' : S.scanIdx <= 3 ? 'kidTurnLeft' : S.scanIdx === 4 ? 'kidTiltFwd' : 'kidTiltMore';
+    var moveKey = rescan || loose || S.scanIdx === 0 ? '' : S.scanIdx <= 3 ? 'kidTurnLeft' : S.scanIdx === 4 ? 'kidTiltFwd' : 'kidTiltMore';
     var moveKind = S.scanIdx <= 3 ? 'left' : S.scanIdx === 4 ? 'tilt' : 'tilt2';
     var myToken = {}; S.scanToken = myToken;
     // hat pötty: kész = a közép színe + pipa, aktuális = nagyobb és lüktet, hátralévő = szürke
-    var dots = free ? [0, 1, 2, 3, 4, 5].map(function (i) {
+    var dots = corner ? [0, 1].map(function (i) {
+      var done = i < S.scanIdx, on = i === S.scanIdx, c = done ? S.scanned[i * 3 + 2][4].map(Math.round).join(',') : '';
+      var light = done && Vision.rgb2lab(S.scanned[i * 3 + 2][4])[0] > 70;
+      return '<b class="dot' + (done ? ' done' : on ? ' on' : '') + (light ? ' lt' : '') + '" aria-hidden="true"' + (done ? ' style="background:rgb(' + c + ')"' : '') + '>' + (done ? '✓' : '') + '</b>';
+    }).join('') : free ? [0, 1, 2, 3, 4, 5].map(function (i) {
       var done = i < S.scanned.length, on = i === S.scanned.length, c = done ? S.scanned[i][4].map(Math.round).join(',') : '';
       var light = done && Vision.rgb2lab(S.scanned[i][4])[0] > 70; // világos pöttyön sötét pipa
       return '<b class="dot' + (done ? ' done' : on ? ' on' : '') + (light ? ' lt' : '') + '" aria-hidden="true"' + (done ? ' style="background:rgb(' + c + ')"' : '') + '>' + (done ? '✓' : '') + '</b>';
@@ -129,31 +136,33 @@
       var done = rescan ? i !== S.scanIdx : i < S.scanIdx, on = i === S.scanIdx;
       return '<b class="dot' + (done ? ' done' : on ? ' on' : '') + (o.f === 0 || o.f === 3 ? ' lt' : '') + '" aria-hidden="true"' + (done || on ? ' style="background:' + PAL[o.f] + '"' : '') + '>' + (done ? '✓' : '') + '</b>';
     }).join('');
-    var adultMove = S.scanIdx === 0 || rescan || free ? '' : '<p class="muted">' + esc(T(S.scanIdx <= 3 ? 'autoMoveY' : S.scanIdx === 4 ? 'autoMoveU' : 'autoMoveD')) + '</p>';
+    var adultMove = S.scanIdx === 0 || rescan || loose ? '' : '<p class="muted">' + esc(T(S.scanIdx <= 3 ? 'autoMoveY' : S.scanIdx === 4 ? 'autoMoveU' : 'autoMoveD')) + '</p>';
     shell('<div class="card scan">' +
-      '<div class="topbar"><button type="button" class="mode" id="bBack" aria-label="' + esc(T('btnBack')) + '">↩</button><div class="dots" role="img" aria-label="' + esc(rescan ? I18n.color(cur.f) : T('scanProgress', { n: S.scanIdx + 1 })) + '">' + dots + '</div></div>' +
-      '<p class="kidline">' + (free ? esc(T('freeHint')) : tc('kidCenterTop', { c: cur.f, t: cur.top })) + '</p>' +
+      '<div class="topbar"><button type="button" class="mode" id="bBack" aria-label="' + esc(T('btnBack')) + '">↩</button><div class="dots" role="img" aria-label="' + esc(rescan ? I18n.color(cur.f) : corner ? T('cornerProgress', { n: S.scanIdx + 1 }) : T('scanProgress', { n: S.scanIdx + 1 })) + '">' + dots + '</div></div>' +
+      '<p class="kidline">' + (corner ? esc(T(S.scanIdx === 0 ? 'cornerHint1' : 'cornerHint2')) : free ? esc(T('freeHint')) : tc('kidCenterTop', { c: cur.f, t: cur.top })) + '</p>' +
       (moveKey ? '<div class="turnrow"><div id="miniCube"></div><p class="kidmove" id="moveHint">' + esc(T(moveKey)) + '</p></div>' : '') +
-      '<div class="vid" id="vid"><video id="video" playsinline muted autoplay></video><div class="frame" id="frame"></div><div class="ring" id="ring"></div><div class="vstatus" id="vstatus" role="status" aria-live="polite"></div></div>' +
+      '<div class="vid' + (corner ? ' corner' : '') + '" id="vid"><video id="video" playsinline muted autoplay></video>' + (corner ? '<svg class="hexov" id="hexov" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>' : '<div class="frame" id="frame"></div>') + '<div class="ring" id="ring"></div><div class="vstatus" id="vstatus" role="status" aria-live="polite"></div></div>' +
       '<div id="warn"></div><div id="camErr"></div>' +
       '<button type="button" class="btn big" id="bShot">' + esc(T('scanShot')) + '</button>' +
       '<details class="adv"' + (S.advOpen ? ' open' : '') + '><summary>' + esc(T('kidSettings')) + '</summary>' +
-      (rescan ? '' : '<label class="autoopt"><input type="checkbox" id="freeOrd"' + (S.free ? ' checked' : '') + '> ' + esc(T('freeOrder')) + '</label>') +
+      (rescan ? '' : '<label class="autoopt">' + esc(T('scanModeLabel')) + ' <select id="scanModeSel">' + [['free', 'modeFree'], ['corner', 'modeCorner'], ['guided', 'modeGuided']].map(function (o) { return '<option value="' + o[0] + '"' + (S.scanMode === o[0] ? ' selected' : '') + '>' + esc(T(o[1])) + '</option>'; }).join('') + '</select></label>') +
       '<label class="autoopt"><input type="checkbox" id="auto"' + (S.auto ? ' checked' : '') + '> ' + esc(T('autoShot')) + '</label>' +
       '<label class="autoopt"><input type="checkbox" id="mir"> ' + esc(T('mirrorView')) + '</label>' +
       '<label class="autoopt">' + esc(T('frameSize')) + ' <input type="range" id="fsz" min="30" max="95" value="' + Math.round(S.frame * 100) + '"></label>' +
-      '<div class="row"><span class="muted">' + esc(T('scanSeen')) + '</span><div class="seen" id="seen"></div><span class="muted">' + esc(T('scanGuess')) + '</span><div class="seen" id="guess"></div></div>' +
+      '<div class="row"' + (corner ? ' hidden' : '') + '><span class="muted">' + esc(T('scanSeen')) + '</span><div class="seen" id="seen"></div><span class="muted">' + esc(T('scanGuess')) + '</span><div class="seen" id="guess"></div></div>' +
       (S.debug ? '<small class="muted" id="autoDbg"></small>' : '') +
-      '<details class="adult"><summary>' + esc(T('kidAdult')) + '</summary><p>' + (free ? esc(T('freeAdult')) : tc('scanShow', { c: cur.f, t: cur.top })) + '</p>' + adultMove + '<p class="muted">' + esc(T('scanAim')) + '</p></details>' +
+      '<details class="adult"><summary>' + esc(T('kidAdult')) + '</summary><p>' + (corner ? esc(T('cornerAdult')) : free ? esc(T('freeAdult')) : tc('scanShow', { c: cur.f, t: cur.top })) + '</p>' + adultMove + (loose ? '' : '<p class="muted">' + esc(T('scanAim')) + '</p>') + '</details>' +
       '</details></div>');
     if (moveKey) miniCube(document.getElementById('miniCube'), moveKind, myToken);
-    var fo = document.getElementById('freeOrd');
-    if (fo) fo.onchange = function (e) { S.free = e.target.checked; S.advOpen = true; try { localStorage.setItem('rubik-free', S.free ? '1' : '0'); } catch (_) { } resetScan(); go('scan', true); };
+    var advEl = document.querySelector('details.adv'); if (advEl) advEl.addEventListener('toggle', function () { S.advOpen = advEl.open; });
+    var fo = document.getElementById('scanModeSel');
+    if (fo) fo.onchange = function (e) { S.scanMode = e.target.value; S.advOpen = true; try { localStorage.setItem('rubik-scanmode', S.scanMode); } catch (_) { } resetScan(); go('scan', true); var nf = document.getElementById('scanModeSel'); if (nf) nf.focus(); };
     document.getElementById('bBack').onclick = function () {
       // fotó éppen elfogadás alatt (700 ms): először csak azt vonjuk vissza, az előző, már elfogadott oldalt nem töröljük
       if (acceptTimer) { clearTimeout(acceptTimer); acceptTimer = null; captured = false; resetAuto(); showAuto('', ''); try { var pb = video.play(); if (pb && pb.catch) pb.catch(function () { }); } catch (x) { } return; }
       if (rescan) { S.rescan = null; S.pending = null; go('check'); }
       else if (free) { if (S.scanned.length) { S.scanned.pop(); S.pending = null; go('scan', true); } else go('home'); }
+      else if (corner) { if (S.scanned.length) { S.scanned.splice(-3, 3); S.pending = null; go('scan', true); } else go('home'); }
       else if (S.scanIdx > 0) { S.scanIdx--; S.scanned.pop(); S.pending = null; go('scan', true); } else go('home');
     };
     var video = document.getElementById('video'), seen = document.getElementById('seen'), guessEl = document.getElementById('guess');
@@ -165,17 +174,36 @@
     }
     function grab() {
       var g = geom(); if (!g || video.readyState < 2) return null;
+      if (corner) { // sarok-nézet: a teljes képből a hatszög-sablon 27 cellája (3 oldal x 9), kicsinyített képen
+        var sc = Math.min(1, 480 / Math.max(g.vw, g.vh)), w = Math.round(g.vw * sc), h = Math.round(g.vh * sc);
+        if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+        cx.drawImage(video, 0, 0, w, h);
+        var id = cx.getImageData(0, 0, w, h), geo = Corner.geometry(w / 2, h / 2, S.frame * Math.min(w, h) * 0.5);
+        return Corner.sample(id.data, w, h, geo).reduce(function (acc, f) { return acc.concat(f); }, []);
+      }
       var z = Math.round(g.sq.size);
       if (cv.width !== z) { cv.width = z; cv.height = z; }
       cx.drawImage(video, g.sq.x, g.sq.y, g.sq.size, g.sq.size, 0, 0, z, z);
       var d = cx.getImageData(0, 0, z, z);
       return Vision.sampleSquare(d.data, z, z, { x: 0, y: 0, size: z });
     }
+    // a hatszög-sablon rajza (SVG a videó pixel-koordinátáiban; ugyanúgy tükröződik, mint a kép)
+    function drawHex(g) {
+      var ov = document.getElementById('hexov'); if (!ov) return;
+      var geo = Corner.geometry(g.vw / 2, g.vh / 2, S.frame * Math.min(g.vw, g.vh) * 0.5), sw = Math.max(2, geo.L * 0.02), html = '';
+      var pt = function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); };
+      geo.faces.forEach(function (f) {
+        html += '<polygon points="' + f.poly.map(pt).join(' ') + '" fill="none" stroke-width="' + sw + '"/>';
+        f.lines.forEach(function (l) { html += '<line x1="' + l[0].x.toFixed(1) + '" y1="' + l[0].y.toFixed(1) + '" x2="' + l[1].x.toFixed(1) + '" y2="' + l[1].y.toFixed(1) + '" stroke-width="' + sw / 2 + '" stroke-dasharray="' + sw * 2 + ' ' + sw * 2 + '"/>'; });
+      });
+      ov.setAttribute('viewBox', '0 0 ' + g.vw + ' ' + g.vh); ov.innerHTML = html;
+    }
     function layoutFrame() {
       var g = geom(); if (!g) return;
       var vid = document.getElementById('vid'); if (!vid) return; vid.style.aspectRatio = g.vw + ' / ' + g.vh;
       // álló telefonon a kamerakép ne tolja a fotógombot a képernyőn kívülre: a szélesség korlátja a magasságból adódik (az arány pontos marad)
       vid.style.maxWidth = Math.max(220, Math.round(window.innerHeight * 0.56 * g.vw / g.vh)) + 'px'; vid.style.marginLeft = 'auto'; vid.style.marginRight = 'auto';
+      if (corner) return drawHex(g);
       var fr = document.getElementById('frame'); if (!fr) return;
       fr.style.left = (g.sq.x / g.vw * 100) + '%'; fr.style.top = (g.sq.y / g.vh * 100) + '%';
       fr.style.width = (g.sq.size / g.vw * 100) + '%'; fr.style.height = (g.sq.size / g.vh * 100) + '%';
@@ -185,11 +213,11 @@
     window.addEventListener('resize', function onWin() { if (S.scanToken !== myToken) { window.removeEventListener('resize', onWin); return; } layoutFrame(); }); // pl. mobil elforgatásakor a keret követi a képet
     // tükrözött megjelenítés (laptop-kamerán a kép így mozog természetesen); a mintavétel a nyers képen marad, a rácsok a képernyővel egyeznek
     function mirrored() { return S.mirror === null ? true : S.mirror; }
-    function applyMirror() { video.classList.toggle('mirror', mirrored()); document.getElementById('mir').checked = mirrored(); }
+    function applyMirror() { video.classList.toggle('mirror', mirrored()); var hv = document.getElementById('hexov'); if (hv) hv.classList.toggle('mirror', mirrored()); document.getElementById('mir').checked = mirrored(); }
     function disp(arr) { if (!mirrored()) return arr; var o = []; for (var r = 0; r < 3; r++) for (var c = 2; c >= 0; c--) o.push(arr[r * 3 + c]); return o; }
     document.getElementById('mir').onchange = function (e) { S.mirror = e.target.checked; try { localStorage.setItem('rubik-mirror', S.mirror ? '1' : '0'); } catch (_) { } applyMirror(); };
     applyMirror();
-    var frameEl = document.getElementById('frame'), autoMsg = document.getElementById('vstatus'), shotBtn = document.getElementById('bShot'), ringEl = document.getElementById('ring');
+    var frameEl = document.getElementById(corner ? 'hexov' : 'frame'), autoMsg = document.getElementById('vstatus'), shotBtn = document.getElementById('bShot'), ringEl = document.getElementById('ring');
     var hist = [], mmHist = [], prev = null, mismatchN = 0, captured = false, warned = false, tick = 0;
     var acceptTimer = null;
     document.getElementById('auto').onchange = function (e) { S.auto = e.target.checked; if (acceptTimer) { clearTimeout(acceptTimer); acceptTimer = null; captured = false; try { var pp = video.play(); if (pp && pp.catch) pp.catch(function () { }); } catch (x) { } } resetAuto(); if (!S.pending) document.getElementById('warn').innerHTML = ''; showAuto('', ''); };
@@ -197,7 +225,8 @@
     function showAuto(text, cls, html) { // csak változáskor írunk a DOM-ba (a képernyőolvasó ne kapjon 150 ms-onként ismétlést)
       var key = (html || text) + '|' + (cls || '');
       if (key === lastMsg) return; lastMsg = key;
-      if (html) autoMsg.innerHTML = html; else autoMsg.textContent = text; frameEl.className = 'frame' + (cls ? ' ' + cls : '');
+      if (html) autoMsg.innerHTML = html; else autoMsg.textContent = text;
+      frameEl.setAttribute('class', (corner ? 'hexov' : 'frame') + (mirrored() && corner ? ' mirror' : '') + (cls ? ' ' + cls : ''));
     }
     var dbgEl = document.getElementById('autoDbg') || { textContent: '' };
     function setRing(p) { ringEl.classList.toggle('on', p > 0); ringEl.style.setProperty('--p', p); }
@@ -234,7 +263,27 @@
       if (!chk.face || chk.distinct < 2 || seenFace(med)) { hist = []; return; }
       commit(med);
     }
+    // sarok-nézet: a hatszögben 3 oldal látszik; új (még nem látott közepű), nyugodt, kockaszerű kép elég
+    function seenCorner(m) { // a három oldal valamelyike már megvan (közép + minta, a fényváltozást is tűri)
+      var f3 = [m.slice(0, 9), m.slice(9, 18), m.slice(18, 27)];
+      return f3.some(function (f) { return S.scanned.some(function (g) { return Free.sameFace(f, g); }); });
+    }
+    function autoStepCorner(s) {
+      var L = Corner.looksLikeCorner(s);
+      var dPrev = prev ? Vision.frameDiffRobust(prev, s) : 99, dFirst = hist.length ? Vision.frameDiffRobust(hist[0], s) : 0;
+      var calm = !!prev && dPrev < 22 && dFirst < 34;
+      prev = s; setRing(0);
+      dbgEl.textContent = 'Δ ' + Math.round(dPrev) + ' · ' + L.near + '/27 · ' + L.distinct + ' szín · ' + hist.length + '/5 · ' + S.scanned.length + '/6';
+      if (!L.ok) { hist = []; showAuto(T('kidPut'), ''); return; }
+      if (seenCorner(s)) { hist = []; showAuto(T('freeSeen'), ''); return; } // ezt a sarkot (oldalakat) már beolvastuk
+      if (calm) { hist.push(s); if (hist.length > 8) hist.shift(); } else hist = [s];
+      if (hist.length < 5) { showAuto(T('kidHold'), calm ? 'holding' : ''); setRing(calm ? hist.length / 5 : 0); return; }
+      var med = Vision.medianOf(hist), chk = Corner.looksLikeCorner(med);
+      if (!chk.ok || seenCorner(med)) { hist = []; return; }
+      commit(med);
+    }
     function autoStep(s) {
+      if (corner) return autoStepCorner(s);
       if (free) return autoStepFree(s);
       var L = Vision.looksLikeFace(s), cm = L.face ? Vision.centreMatches(s[4], cur.f, remaining()) : { ok: false, guess: -1 }, guess = cm.guess, centreOk = L.face && cm.ok;
       // nyugodt = a szomszédos kép és az ablak első képe is alig tér el (egy-egy kiugró cellát, pl. kézremegést, eltűr)
@@ -278,16 +327,18 @@
     function commit(med) {
       captured = true; setRing(0); document.getElementById('warn').innerHTML = '';
       shotBtn.classList.remove('pulse'); shotBtn.style.display = '';
-      showAuto(T('kidDone', { n: rescan ? 6 : S.scanIdx + 1 }), 'ok'); beep();
+      showAuto(T('kidDone', { n: rescan ? 6 : corner ? S.scanned.length + 3 : S.scanIdx + 1 }), 'ok'); beep();
       try { video.pause(); } catch (e) { }
       acceptTimer = setTimeout(function () { acceptTimer = null; if (S.scanToken === myToken) accept(med); }, 700);
     }
     var timer = setInterval(function () {
       if (S.screen !== 'scan' || S.scanToken !== myToken) { clearInterval(timer); return; }
+      if (captured) return; // a kép megállt (sikerjelzés alatt): nincs mit mintavételezni
       var s = grab(); if (!s) return;
       if ((tick++ & 1) === 0) {
-        seen.innerHTML = disp(s).map(function (c) { return '<i style="background:rgb(' + c.map(Math.round).join(',') + ')"></i>'; }).join('');
-        guessEl.innerHTML = disp(s).map(function (c) { return '<i style="background:' + PAL[Vision.nominalGuess(c)] + '"></i>'; }).join('');
+        var s9 = s.length > 9 ? s.slice(18, 27) : s; // sarok-nézetben a felső oldal (a hatszög tetején)
+        seen.innerHTML = disp(s9).map(function (c) { return '<i style="background:rgb(' + c.map(Math.round).join(',') + ')"></i>'; }).join('');
+        guessEl.innerHTML = disp(s9).map(function (c) { return '<i style="background:' + PAL[Vision.nominalGuess(c)] + '"></i>'; }).join('');
       }
       if (S.auto && !captured && !S.pending) autoStep(s);
     }, 150);
@@ -336,8 +387,13 @@
         var s = grab(); if (s) shots.push(s);
         if (++n < 5) return setTimeout(take, 120);
         if (!shots.length) { captured = false; camFail(); return; }
-        var med = [];
-        for (var i = 0; i < 9; i++) { var ch = []; for (var c = 0; c < 3; c++) { var v = shots.map(function (x) { return x[i][c]; }).sort(function (a, b) { return a - b; }); ch.push(v[v.length >> 1]); } med.push(ch); }
+        var med = Vision.medianOf(shots);
+        if (corner) {
+          if (seenCorner(med)) showWarn('scanDup', med, true);
+          else if (!Corner.looksLikeCorner(med).ok) showWarn('put', med, false); // nem látszik jól a sarok: a gyerek dönthet (a feldolgozás úgyis ellenőriz)
+          else commit(med);
+          return;
+        }
         if (free) { if (seenFace(med)) showWarn('scanDup', med, true); else commit(med); }
         else if (dupCentre(med[4])) showWarn('scanDup', med, true);
         else if (!Vision.centreMatches(med[4], cur.f, remaining()).ok) showWarn('scanWarn', med, false);
@@ -353,7 +409,7 @@
     }
     function showWarn(key, med, dup) {
       S.pending = med;
-      var msg = dup ? esc(T('scanDup')) : tc('scanWarn', { c: cur.f });
+      var msg = key === 'put' ? esc(T('kidPut')) : dup ? esc(T('scanDup')) : tc('scanWarn', { c: cur.f });
       document.getElementById('warn').innerHTML = '<div class="warn">' + msg + '<div class="row" style="margin-top:8px"><button class="btn sec" id="bUse">' + esc(T('scanUse')) + '</button><button class="btn" id="bRetry">' + esc(T('scanRetry')) + '</button></div></div>';
       shotBtn.style.display = 'none'; // a döntési gombok a fotógomb helyére kerülnek
       document.getElementById('bUse').onclick = function () { var m = S.pending; S.pending = null; commit(m); };
@@ -369,6 +425,11 @@
         var keep = {}; Object.keys(S.edited).forEach(function (k) { if (Math.floor(k / 9) !== targetFace) keep[k] = S.state[k]; });
         S.rescan = null; reclassify(keep);
         stopCamera(); return go('check');
+      }
+      if (corner) {
+        S.scanned = S.scanned.concat([med.slice(0, 9), med.slice(9, 18), med.slice(18, 27)]);
+        if (S.scanned.length < 6) return go('scan', true);
+        stopCamera(); return finishFree();
       }
       if (free) {
         S.scanned.push(med);
@@ -388,9 +449,9 @@
   function renderFreeFail() {
     shell('<div class="card"><h2>' + esc(T('freeFailTitle')) + '</h2><p>' + esc(T('freeFailText')) + '</p>' +
       '<button type="button" class="btn big" id="bGuided">' + esc(T('freeGuided')) + '</button>' +
-      '<p><button type="button" class="mode" id="bFreeAgain">' + esc(T('freeAgain')) + '</button> <button type="button" class="mode" id="bFreeManual">' + esc(T('btnManual')) + '</button></p></div>');
+      '<p><button type="button" class="mode" id="bFreeAgain">' + esc(T(S.scanMode === 'corner' ? 'cornerAgain' : 'freeAgain')) + '</button> <button type="button" class="mode" id="bFreeManual">' + esc(T('btnManual')) + '</button></p></div>');
     var fg = document.getElementById('bGuided'); if (fg) fg.focus();
-    document.getElementById('bGuided').onclick = function () { S.free = false; try { localStorage.setItem('rubik-free', '0'); } catch (_) { } resetScan(); go('scan'); };
+    document.getElementById('bGuided').onclick = function () { S.scanMode = 'guided'; try { localStorage.setItem('rubik-scanmode', 'guided'); } catch (_) { } resetScan(); go('scan'); };
     document.getElementById('bFreeAgain').onclick = function () { resetScan(); go('scan'); };
     document.getElementById('bFreeManual').onclick = startManual;
   }
@@ -401,7 +462,7 @@
     shell('<div class="card"><h2 role="status">' + esc(T('freeWorking')) + '</h2></div>');
     setTimeout(function () { // előbb kirajzoljuk az üzenetet, utána jön a (szinkron) 4096 tájolás átvizsgálása
       if (S.freeToken !== token || S.screen !== 'free') return; // közben elnavigáltak / újraindították
-      var r; try { r = Free.solveFaces(faces); } catch (e) { r = { ok: false, reason: 'internal' }; }
+      var r; try { r = Free.solveFaces(faces, { strict: S.scanMode === 'corner' }); } catch (e) { r = { ok: false, reason: 'internal' }; }
       if (S.freeToken !== token) return;
       if (r.ok) {
         S.samples = r.samples; S.state = r.state; S.margin = r.margin; S.edited = {}; S.undo = []; S.sug = null; S.mode = 'paint'; S.swapFirst = null;
@@ -755,7 +816,11 @@
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
-  try { if (localStorage.getItem('rubik-free') === '0') S.free = false; } catch (e) { }
+  try {
+    var sm = localStorage.getItem('rubik-scanmode');
+    if (sm === 'free' || sm === 'corner' || sm === 'guided') S.scanMode = sm;
+    else if (localStorage.getItem('rubik-free') === '0') S.scanMode = 'guided'; // régi beállítás átvétele
+  } catch (e) { }
   try { var mv = localStorage.getItem('rubik-mirror'); if (mv === '1' || mv === '0') S.mirror = mv === '1'; } catch (e) { }
   try { var fz = parseFloat(localStorage.getItem('rubik-frame')); if (fz >= 0.3 && fz <= 0.95) S.frame = fz; } catch (e) { }
   try { var sp = localStorage.getItem('rubik-speed'); if (sp === 'slow' || sp === 'fast' || sp === 'normal') S.speed = sp; } catch (e) { }

@@ -24,6 +24,7 @@
     var fx = f(x), fy = f(y), fz = f(z);
     return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
   }
+  var NOM_LAB = NOMINAL.map(rgb2lab); // előszámítva (a mintavétel 150 ms-onként sokszor hívja)
   var LW = 0.6; // a világosság súlya kisebb: a fény változik, a árnyalat kevésbé
   function dist(a, b) {
     var dl = (a[0] - b[0]) * LW, da = a[1] - b[1], db = a[2] - b[2];
@@ -144,7 +145,7 @@
     var l = rgb2lab(rgb), best = -1, bd = 1e9;
     NOMINAL.forEach(function (n, i) {
       if (allowed && allowed.indexOf(i) < 0) return;
-      var d = dist(l, rgb2lab(n)); if (d < bd) { bd = d; best = i; }
+      var d = dist(l, NOM_LAB[i]); if (d < bd) { bd = d; best = i; }
     });
     return best < 0 ? 0 : best;
   }
@@ -171,7 +172,7 @@
   function centreMatches(rgb, expected, allowed) {
     var l = rgb2lab(rgb), best = 1e9, bi = -1, de = 1e9, bestAll = 1e9;
     NOMINAL.forEach(function (n, i) {
-      var d = dist(l, rgb2lab(n)); if (d < bestAll) bestAll = d;
+      var d = dist(l, NOM_LAB[i]); if (d < bestAll) bestAll = d;
       if (allowed && allowed.indexOf(i) < 0) return;
       if (i === expected) de = d; if (d < best) { best = d; bi = i; }
     });
@@ -183,21 +184,23 @@
   // két minta (9 db [r,g,b]) legnagyobb csatornánkénti eltérése
   function frameDiff(a, b) {
     var m = 0;
-    for (var i = 0; i < 9; i++) for (var k = 0; k < 3; k++) { var d = Math.abs(a[i][k] - b[i][k]); if (d > m) m = d; }
+    for (var i = 0; i < a.length; i++) for (var k = 0; k < 3; k++) { var d = Math.abs(a[i][k] - b[i][k]); if (d > m) m = d; }
     return m;
   }
   // tűrő eltérés: cellánként a legnagyobb csatorna-eltérés, és a SORBAN MÁSODIK legnagyobbat adjuk vissza,
   // így egyetlen cella (pl. a matrica széle, csillanás, kézremegés) nem billenti ki az egész képet
   function frameDiffRobust(a, b) {
     var d = [];
-    for (var i = 0; i < 9; i++) { var m = 0; for (var k = 0; k < 3; k++) { var x = Math.abs(a[i][k] - b[i][k]); if (x > m) m = x; } d.push(m); }
+    for (var i = 0; i < a.length; i++) { var m = 0; for (var k = 0; k < 3; k++) { var x = Math.abs(a[i][k] - b[i][k]); if (x > m) m = x; } d.push(m); }
     d.sort(function (x, y) { return y - x; });
-    return d[1];
+    // a tűrt kiugró cellák száma a cellaszámmal arányos (9 cellánál 1, 27-nél 3)
+    return d[Math.min(d.length - 1, Math.max(1, Math.floor(d.length / 9)))];
   }
   // több minta cellánkénti, csatornánkénti mediánja
   function medianOf(list) {
+    if (!list || !list.length) return [];
     var out = [];
-    for (var i = 0; i < 9; i++) {
+    for (var i = 0; i < list[0].length; i++) {
       var px = [];
       for (var k = 0; k < 3; k++) px.push(med(list.map(function (x) { return x[i][k]; })));
       out.push(px);
@@ -211,7 +214,7 @@
     for (var i = 0; i < 9; i++) {
       if (Math.max(s[i][0], s[i][1], s[i][2]) < 40) { dark++; continue; }
       var lab = rgb2lab(s[i]), best = 1e9, bi = 0;
-      for (var n = 0; n < 6; n++) { var d = dist(lab, rgb2lab(NOMINAL[n])); if (d < best) { best = d; bi = n; } }
+      for (var n = 0; n < 6; n++) { var d = dist(lab, NOM_LAB[n]); if (d < best) { best = d; bi = n; } }
       if (best < 85) { near++; distinct[bi] = 1; }
     }
     var nd = Object.keys(distinct).length, face = dark <= 1 && near >= 6;
