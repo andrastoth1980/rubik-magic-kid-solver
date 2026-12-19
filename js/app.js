@@ -6,7 +6,7 @@
   var S = {
     screen: 'home', lang: 'en',
     stream: null, scanIdx: 0, scanned: [], pending: null,
-    auto: true, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.5, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
+    auto: true, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.72, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
     state: null, paint: 0, view: null, solution: null, stepIdx: 0, token: null, playing: false
   };
   // beolvasási sorrend és a "felül lévő középső négyzet" lapja
@@ -134,7 +134,7 @@
       '<details class="adv"><summary>' + esc(T('kidSettings')) + '</summary>' +
       '<label class="autoopt"><input type="checkbox" id="auto"' + (S.auto ? ' checked' : '') + '> ' + esc(T('autoShot')) + '</label>' +
       '<label class="autoopt"><input type="checkbox" id="mir"> ' + esc(T('mirrorView')) + '</label>' +
-      '<label class="autoopt">' + esc(T('frameSize')) + ' <input type="range" id="fsz" min="30" max="85" value="' + Math.round(S.frame * 100) + '"></label>' +
+      '<label class="autoopt">' + esc(T('frameSize')) + ' <input type="range" id="fsz" min="30" max="95" value="' + Math.round(S.frame * 100) + '"></label>' +
       '<div class="row"><span class="muted">' + esc(T('scanSeen')) + '</span><div class="seen" id="seen"></div><span class="muted">' + esc(T('scanGuess')) + '</span><div class="seen" id="guess"></div></div>' +
       (S.debug ? '<small class="muted" id="autoDbg"></small>' : '') +
       '<details class="adult"><summary>' + esc(T('kidAdult')) + '</summary><p>' + tc('scanShow', { c: cur.f, t: cur.top }) + '</p>' + adultMove + '<p class="muted">' + esc(T('scanAim')) + '</p></details>' +
@@ -163,7 +163,7 @@
       var g = geom(); if (!g) return;
       var vid = document.getElementById('vid'); if (!vid) return; vid.style.aspectRatio = g.vw + ' / ' + g.vh;
       // álló telefonon a kamerakép ne tolja a fotógombot a képernyőn kívülre: a szélesség korlátja a magasságból adódik (az arány pontos marad)
-      vid.style.maxWidth = Math.max(220, Math.round(window.innerHeight * 0.46 * g.vw / g.vh)) + 'px'; vid.style.marginLeft = 'auto'; vid.style.marginRight = 'auto';
+      vid.style.maxWidth = Math.max(220, Math.round(window.innerHeight * 0.56 * g.vw / g.vh)) + 'px'; vid.style.marginLeft = 'auto'; vid.style.marginRight = 'auto';
       var fr = document.getElementById('frame'); if (!fr) return;
       fr.style.left = (g.sq.x / g.vw * 100) + '%'; fr.style.top = (g.sq.y / g.vh * 100) + '%';
       fr.style.width = (g.sq.size / g.vw * 100) + '%'; fr.style.height = (g.sq.size / g.vh * 100) + '%';
@@ -685,7 +685,7 @@
   }
 
   try { var mv = localStorage.getItem('rubik-mirror'); if (mv === '1' || mv === '0') S.mirror = mv === '1'; } catch (e) { }
-  try { var fz = parseFloat(localStorage.getItem('rubik-frame')); if (fz >= 0.3 && fz <= 0.85) S.frame = fz; } catch (e) { }
+  try { var fz = parseFloat(localStorage.getItem('rubik-frame')); if (fz >= 0.3 && fz <= 0.95) S.frame = fz; } catch (e) { }
   try { var sp = localStorage.getItem('rubik-speed'); if (sp === 'slow' || sp === 'fast' || sp === 'normal') S.speed = sp; } catch (e) { }
   S.lang = detectLang(); I18n.setLang(S.lang);
   window.__app = { S: S, go: go }; // hibakereséshez
