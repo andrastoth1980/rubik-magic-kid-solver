@@ -1,4 +1,4 @@
-:root { --bg: #f6f7fb; --card: #fff; --ink: #1c2230; --muted: #5b6577; --accent: #2f6bff; --accent2: #1f4fd1; --ok: #16a34a; --bad: #d62839; --line: #dfe3ee; }
+:root { --bg: #f6f7fb; --card: #fff; --ink: #1c2230; --muted: #5b6577; --accent: #1f4fd1; --accent2: #173fa8; --ok: #16a34a; --bad: #d62839; --line: #dfe3ee; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
@@ -75,5 +75,13 @@ details summary { cursor: pointer; font-weight: 600; }
 
 .autoopt { display: block; margin: 8px 0 2px; }
 .automsg { min-height: 1.4em; margin: 2px 0 6px; font-weight: 600; }
-.vid .frame.hold { border-color: #f3c77a; }
+.vid .frame.holding { border-color: #f3c77a; }
 .vid .frame.ok { border-color: #16a34a; box-shadow: 0 0 0 9999px rgba(22,163,74,.25); }
+
+button.sw { padding: 0; font: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #111; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; }
+@media (prefers-reduced-motion: reduce) {
+  .net-st.bad, .net-st.hint { animation: none; }
+  .net-st.bad { outline-width: 4px; }
+  .net-st.hint { outline-width: 4px; }
+}

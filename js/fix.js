@@ -100,9 +100,13 @@
       }
     }
     if (!hits.length) return null;
+    // ugyanaz a végállapot több úton is előállhat: csak a legjobb pontszámú példányt tartjuk meg
+    var uniq = {};
+    hits.forEach(function (h) { var key = h.state.join(''); if (!uniq[key] || h.score < uniq[key].score) uniq[key] = h; });
+    hits = Object.keys(uniq).map(function (k) { return uniq[k]; });
     hits.sort(function (u, v) { return u.score - v.score; });
-    // kétértelmű: a második legjobb csaknem ugyanolyan jó -> ne találgassunk
-    if (hits.length > 1 && hits[1].score <= hits[0].score * 1.05 + 0.5) return null;
+    // kétértelmű: a második legjobb csaknem ugyanolyan jó (a pontszám negatív is lehet: abszolút érték a tűréshez)
+    if (hits.length > 1 && hits[1].score - hits[0].score <= 0.5 + Math.abs(hits[0].score) * 0.05) return null;
     return { kind: 'swap', state: hits[0].state, changed: hits[0].changed, alternatives: hits.length };
   }
 

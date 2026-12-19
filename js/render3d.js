@@ -71,7 +71,7 @@
     this.place();
   };
   /* egy lépés animációja; Promise */
-  CubeView.prototype.move = function (m, ms) {
+  CubeView.prototype.move = function (m, ms, token) {
     var self = this, f = m[0], mod = m.length > 1 ? m[1] : '';
     var turns = mod === "'" ? -1 : mod === '2' ? 2 : 1;
     var n = Cube.NORMAL[f], k = n[0] ? 0 : n[1] ? 1 : 2, sg = n[k];
@@ -86,8 +86,9 @@
         c.el.style.transform = self.cubieTransform(c, 'rotate' + axis + '(' + theta + 'deg)');
       });
       setTimeout(function () {
+        if (token && token.stop) return resolve(false); // közben leállították/újraindították: ne módosítsuk az új animáció állapotát
         self.setState(Cube.applyMove(self.state, m));
-        resolve();
+        resolve(true);
       }, dur + 30);
     });
   };
@@ -99,7 +100,7 @@
         if (token && token.stop) return resolve(false);
         if (i >= moves.length) return resolve(true);
         if (onStep) onStep(i);
-        self.move(moves[i], ms).then(function () { i++; setTimeout(next, 80); });
+        self.move(moves[i], ms, token).then(function (ok) { if (!ok || (token && token.stop)) return resolve(false); i++; setTimeout(next, 80); });
       })();
     });
   };
@@ -115,12 +116,16 @@
       for (var i = 0; i < 9; i++) {
         var idx = fi * 9 + i, v = state[idx], center = i === 4;
         var cls = (center ? ' center' : '') + (opts.bad && opts.bad.indexOf(idx) >= 0 ? ' bad' : '') + (opts.hint && opts.hint.indexOf(idx) >= 0 ? ' hint' : '') + (opts.sel === idx ? ' sel' : '');
-        html += '<button type="button" class="net-st' + cls + '" data-i="' + idx + '" style="background:' + ((v >= 0 && v <= 5) ? PALETTE[v] : GREY) + '"' + (center ? ' disabled' : '') + ' aria-label="' + f + (i + 1) + '"></button>';
+        var cname = (v >= 0 && v <= 5 && root.I18n) ? root.I18n.color(v) : '';
+        html += '<button type="button" class="net-st' + cls + '" data-i="' + idx + '" style="background:' + ((v >= 0 && v <= 5) ? PALETTE[v] : GREY) + '"' + (center ? ' disabled' : '') + ' aria-label="' + f + (i + 1) + (cname ? ': ' + cname : '') + '"></button>';
       }
       html += '</div>';
     });
     html += '</div>';
+    // a billentyűzetfókusz ne vesszen el az újrarajzolásnál
+    var focusIdx = (typeof document !== 'undefined' && document.activeElement && host.contains(document.activeElement)) ? document.activeElement.getAttribute('data-i') : null;
     host.innerHTML = html;
+    if (focusIdx !== null) { var fb = host.querySelector('[data-i="' + focusIdx + '"]'); if (fb && !fb.disabled) fb.focus(); }
     if (opts.onTap) host.querySelectorAll('.net-st:not(.center)').forEach(function (b) {
       b.addEventListener('click', function () { opts.onTap(+b.getAttribute('data-i'), b); });
     });

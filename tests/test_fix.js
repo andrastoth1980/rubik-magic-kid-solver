@@ -1,17 +1,20 @@
+// seedelt véletlen: hiba esetén a SEED környezeti változóval reprodukálható
+const SEED = +process.env.SEED || (Date.now() % 1e9); (function () { let a = SEED; Math.random = function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+process.on('exit', c => { if (c) console.log('seed:', SEED); });
 const C = require('../js/cube.js'), V = require('../js/vision.js'), F = require('../js/fix.js');
 const mv = C.ALL_MOVES; let ok = true;
 function scramble() { let x = C.solved(); for (let j = 0; j < 40; j++) x = C.applyMove(x, mv[Math.floor(Math.random() * mv.length)]); return x; }
 function ri(n) { return Math.floor(Math.random() * n); }
 // 1) elforgatott lapok (1-2 lap) -> javítás
-let good = 0, none = 0, wrong = 0, T = 60, tms = 0;
+let good = 0, none = 0, wrong = 0, T = 60, tms = 0, stillValid = 0;
 for (let t = 0; t < T; t++) {
   const st = scramble(); let x = st.slice(); const nf = 1 + ri(2), used = {};
   for (let q = 0; q < nf; q++) { let f; do { f = ri(6); } while (used[f]); used[f] = 1; const k = 1 + ri(3); for (let j = 0; j < k; j++) { const y = x.slice(); for (let i = 0; i < 9; i++) y[f * 9 + i] = x[f * 9 + F.ROT[i]]; x = y; } }
-  if (C.validate(x).ok) { good++; continue; } // ritka: a forgatás érvényes maradt (pl. szimmetrikus lap)
+  if (C.validate(x).ok) { stillValid++; continue; } // ritka: a forgatás érvényes maradt (pl. szimmetrikus lap), ez nem javítás
   const t0 = Date.now(), r = F.suggest(x, x.map(() => 10)); tms = Math.max(tms, Date.now() - t0);
   if (!r) none++; else if (r.state.join('') === st.join('')) good++; else wrong++;
 }
-console.log(`forgatás: jó ${good}/${T}, nincs javaslat ${none}, téves ${wrong}, leglassabb ${tms} ms`); ok &= wrong === 0 && good >= T * 0.9;
+console.log(`forgatás: jó ${good}/${T} (érvényes maradt ${stillValid}), nincs javaslat ${none}, téves ${wrong}, leglassabb ${tms} ms`); ok &= wrong === 0 && good >= (T - stillValid) * 0.9;
 // 2) tükrözött lapok
 {
   let g = 0, n2 = 20;

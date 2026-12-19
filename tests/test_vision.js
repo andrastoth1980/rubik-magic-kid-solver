@@ -1,3 +1,6 @@
+// seedelt véletlen: hiba esetén a SEED környezeti változóval reprodukálható
+const SEED = +process.env.SEED || (Date.now() % 1e9); (function () { let a = SEED; Math.random = function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+process.on('exit', c => { if (c) console.log('seed:', SEED); });
 const C = require('../js/cube.js'), V = require('../js/vision.js');
 const mv = C.ALL_MOVES;
 function rnd() { return Math.random(); }
@@ -65,6 +68,22 @@ ok &= run('nehéz (zaj 15, szín ±12%, fény)', 15, 0.12, true, 300, 0.95);
   [[185, 185, 185], [170, 130, 100], [120, 120, 125], V.NOMINAL[3]].forEach(c => { const r = V.looksLikeFace(face.map(() => c.slice())); ok &= r.distinct < 2; });
   ok &= V.medianOf([face]).length === 9;
   console.log('auto-segédek', ok ? 'rendben' : 'HIBA');
+}
+// rögzített (kézzel javított) matricák: megmaradnak, és a darabszám minden színből 9
+{
+  let good = 0, n = 40;
+  for (let t = 0; t < n; t++) {
+    const st = scramble(), sm = scan(st, 8, 0.05, false);
+    let a, b; do { a = Math.floor(rnd() * 54); b = Math.floor(rnd() * 54); } while (a % 9 === 4 || b % 9 === 4 || st[a] === st[b]);
+    const fixed = {}; fixed[a] = st[b]; fixed[b] = st[a];
+    const r = V.classify(sm, { fixed });
+    const cnt = [0, 0, 0, 0, 0, 0]; r.labels.forEach(v => cnt[v]++);
+    if (r.labels[a] === st[b] && r.labels[b] === st[a] && cnt.every(c => c === 9)) good++;
+  }
+  console.log(`rögzített matricák: ${good}/${n}`); ok &= good === n;
+  // teljesíthetetlen rögzítés (10 egyforma szín): ne omoljon össze, a darabszám maradjon 9
+  const st2 = scramble(), f2 = {}; let k2 = 0; for (let i = 0; i < 54 && k2 < 10; i++) if (i % 9 !== 4) { f2[i] = 0; k2++; }
+  const r2 = V.classify(scan(st2, 8, 0.05, false), { fixed: f2 }); const c2 = [0, 0, 0, 0, 0, 0]; r2.labels.forEach(v => c2[v]++); ok &= c2.every(c => c === 9);
 }
 // nominalGuess
 let g = 0; for (let i = 0; i < 6; i++) if (V.nominalGuess(V.NOMINAL[i]) === i) g++;

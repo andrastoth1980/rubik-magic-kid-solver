@@ -63,20 +63,34 @@
   }
 
   /* Egy besorolási kör: a középső matricák a referenciák, a többit kapacitás-korlátos (laponként 8) kiosztás adja. */
-  function assign(lab) {
+  function assign(lab, fixed) {
     var ref = CENTER.map(function (i) { return lab[i].slice(); });
-    var labels = new Array(54), others = [];
-    for (var i = 0; i < 54; i++) { var ci = CENTER.indexOf(i); if (ci >= 0) labels[i] = ci; else others.push(i); }
+    var labels = new Array(54), others = [], left = [8, 8, 8, 8, 8, 8], i;
+    // a kézzel rögzített matricák a kiosztás korlátai: a hátralévő helyek száma csökken, a darabszám sosem borul fel
+    var useFixed = fixed && Object.keys(fixed).every(function (k) { return k % 9 !== 4 && fixed[k] >= 0 && fixed[k] <= 5; });
+    if (useFixed) {
+      Object.keys(fixed).forEach(function (k) { left[fixed[k]]--; });
+      if (left.some(function (x) { return x < 0; })) useFixed = false; // egy színből 9-nél több rögzítve: nem lehet teljesíteni
+    }
+    if (!useFixed) left = [8, 8, 8, 8, 8, 8];
+    for (i = 0; i < 54; i++) {
+      var ci = CENTER.indexOf(i);
+      if (ci >= 0) labels[i] = ci;
+      else if (useFixed && fixed[i] !== undefined) labels[i] = fixed[i];
+      else others.push(i);
+    }
+    var slots = [];
+    left.forEach(function (cnt, c) { for (var q2 = 0; q2 < cnt; q2++) slots.push(c); });
     var margin = new Array(54).fill(99);
     for (var iter = 0; iter < 4; iter++) {
-      var n = others.length, m = n; // 48 oszlop = 6 szín x 8
+      var n = others.length, m = slots.length; // m === n
       var cost = others.map(function (si) {
         var row = new Array(m);
-        for (var j = 0; j < m; j++) row[j] = dist(lab[si], ref[Math.floor(j / 8)]);
+        for (var j = 0; j < m; j++) row[j] = dist(lab[si], ref[slots[j]]);
         return row;
       });
-      var asg = hungarian(cost, n, m);
-      others.forEach(function (si, k) { labels[si] = Math.floor(asg[k] / 8); });
+      var asg = n ? hungarian(cost, n, m) : [];
+      others.forEach(function (si, k) { labels[si] = slots[asg[k]]; });
       // referenciák frissítése: a csoport mediánja (a közép-matrica 25%-os súlyával), így egy téves matrica nem húzza el
       for (var c = 0; c < 6; c++) {
         var grp = [];
@@ -107,7 +121,7 @@
     var res = null;
     for (var round = 0; round < (wb ? 3 : 1); round++) {
       var adj = linS.map(function (p, i) { var g = gains[Math.floor(i / 9)]; return [p[0] * g[0], p[1] * g[1], p[2] * g[2]]; });
-      res = assign(adj.map(function (p) { return rgb2lab(fromLin(p)); }));
+      res = assign(adj.map(function (p) { return rgb2lab(fromLin(p)); }), opts && opts.fixed);
       if (round === (wb ? 2 : 0)) break;
       // globális átlagszín színenként (a korrigált mintákból)
       var mean = [], cnt = [0, 0, 0, 0, 0, 0];
@@ -172,8 +186,7 @@
       if (Math.max(s[i][0], s[i][1], s[i][2]) < 70) return { face: false, distinct: 0 };
       var lab = rgb2lab(s[i]), best = 1e9, bi = 0;
       for (var n = 0; n < 6; n++) { var d = dist(lab, rgb2lab(NOMINAL[n])); if (d < best) { best = d; bi = n; } }
-      distinct[bi] = 1;
-      if (best < 70) near++;
+      if (best < 70) { near++; distinct[bi] = 1; }
     }
     var nd = Object.keys(distinct).length;
     // legfeljebb 2 kiugró cella (csillanás). distinct = hány különböző kockaszín látszik: egyszínű képnél (fal, kéz,
