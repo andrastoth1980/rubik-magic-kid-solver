@@ -56,9 +56,14 @@
     return res;
   }
 
-  /* samples: 54 db [r,g,b] (lapsorrend U R F D L B, soronként). Visszaad: {labels:[54], conf:[54]} */
-  function classify(samples) {
-    var lab = samples.map(rgb2lab);
+  function toLin(p) { return [lin(p[0]), lin(p[1]), lin(p[2])]; }
+  function fromLin(v) {
+    function g(x) { x = Math.max(0, Math.min(1, x)); return 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055); }
+    return [g(v[0]), g(v[1]), g(v[2])];
+  }
+
+  /* Egy besorolási kör: a középső matricák a referenciák, a többit kapacitás-korlátos (laponként 8) kiosztás adja. */
+  function assign(lab) {
     var ref = CENTER.map(function (i) { return lab[i].slice(); });
     var labels = new Array(54), others = [];
     for (var i = 0; i < 54; i++) { var ci = CENTER.indexOf(i); if (ci >= 0) labels[i] = ci; else others.push(i); }
@@ -71,22 +76,50 @@
         return row;
       });
       var asg = hungarian(cost, n, m);
-      others.forEach(function (si, k) {
-        labels[si] = Math.floor(asg[k] / 8);
-        // bizonytalanság: a második legjobb szín távolsága mínusz a kiosztotté
-        var ds = ref.map(function (r) { return dist(lab[si], r); });
-        var own = ds[labels[si]], other = 1e9;
-        ds.forEach(function (d, c) { if (c !== labels[si] && d < other) other = d; });
-        margin[si] = other - own;
-      });
-      // referenciák frissítése az átlagukra
+      others.forEach(function (si, k) { labels[si] = Math.floor(asg[k] / 8); });
+      // referenciák frissítése: a csoport mediánja (a közép-matrica 25%-os súlyával), így egy téves matrica nem húzza el
       for (var c = 0; c < 6; c++) {
-        var sum = [0, 0, 0], cnt = 0;
-        for (var q = 0; q < 54; q++) if (labels[q] === c) { sum[0] += lab[q][0]; sum[1] += lab[q][1]; sum[2] += lab[q][2]; cnt++; }
-        if (cnt) ref[c] = [sum[0] / cnt, sum[1] / cnt, sum[2] / cnt];
+        var grp = [];
+        for (var q = 0; q < 54; q++) if (labels[q] === c) grp.push(lab[q]);
+        if (!grp.length) continue;
+        var cen = lab[CENTER[c]];
+        ref[c] = [0, 1, 2].map(function (k) { return 0.75 * med(grp.map(function (x) { return x[k]; })) + 0.25 * cen[k]; });
       }
     }
+    // bizonytalanság a végső referenciákkal: a második legjobb szín távolsága mínusz a kiosztotté
+    others.forEach(function (si) {
+      var ds = ref.map(function (r) { return dist(lab[si], r); });
+      var own = ds[labels[si]], other = 1e9;
+      ds.forEach(function (d, c) { if (c !== labels[si] && d < other) other = d; });
+      margin[si] = other - own;
+    });
     return { labels: labels, margin: margin };
+  }
+
+  /* samples: 54 db [r,g,b] (lapsorrend U R F D L B, soronként). Visszaad: {labels:[54], margin:[54]}.
+     A kamera automatikus fehéregyensúlya lapról lapra változik: besorolás után laponként csatornánkénti
+     erősítést (von Kries) illesztünk a színek globális átlagához, és újra besorolunk. opts.wb === false kikapcsolja. */
+  function classify(samples, opts) {
+    var wb = !(opts && opts.wb === false);
+    var linS = samples.map(toLin);
+    var gains = [0, 1, 2, 3, 4, 5].map(function () { return [1, 1, 1]; });
+    var res = null;
+    for (var round = 0; round < (wb ? 3 : 1); round++) {
+      var adj = linS.map(function (p, i) { var g = gains[Math.floor(i / 9)]; return [p[0] * g[0], p[1] * g[1], p[2] * g[2]]; });
+      res = assign(adj.map(function (p) { return rgb2lab(fromLin(p)); }));
+      if (round === (wb ? 2 : 0)) break;
+      // globális átlagszín színenként (a korrigált mintákból)
+      var mean = [], cnt = [0, 0, 0, 0, 0, 0];
+      for (var c = 0; c < 6; c++) mean.push([0, 0, 0]);
+      adj.forEach(function (p, i) { var l = res.labels[i]; cnt[l]++; for (var k = 0; k < 3; k++) mean[l][k] += p[k]; });
+      for (var c2 = 0; c2 < 6; c2++) for (var k2 = 0; k2 < 3; k2++) mean[c2][k2] /= Math.max(1, cnt[c2]);
+      for (var f = 0; f < 6; f++) for (var ch = 0; ch < 3; ch++) {
+        var num = 0, den = 0;
+        for (var i2 = f * 9; i2 < f * 9 + 9; i2++) { num += adj[i2][ch] * mean[res.labels[i2]][ch]; den += adj[i2][ch] * adj[i2][ch]; }
+        if (den > 1e-9) gains[f][ch] = Math.max(0.5, Math.min(2, gains[f][ch] * (num / den)));
+      }
+    }
+    return res;
   }
 
   // melyik szabványos színhez van a legközelebb (a közép-matrica ellenőrzéséhez): visszaad egy lapszámot

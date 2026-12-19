@@ -6,6 +6,7 @@
   var S = {
     screen: 'home', lang: 'en',
     stream: null, scanIdx: 0, scanned: [], pending: null,
+    samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
     state: null, paint: 0, view: null, solution: null, stepIdx: 0, token: null, playing: false
   };
   // beolvasási sorrend és a "felül lévő középső négyzet" lapja
@@ -18,7 +19,23 @@
     var p = {}; Object.keys(faces).forEach(function (k) { p[k] = cname(faces[k]); });
     return T(key, p);
   }
-  function stopCamera() { if (S.stream) { S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; } }
+  function stopCamera() { if (S.stream) { S.stream.getTracks().forEach(function (t) { t.stop(); }); S.stream = null; } S.wbLocked = false; }
+  // a kamera automatikus fehéregyensúlyát az első oldal után rögzítjük, ha a kamera engedi (a laponkénti eltérés rontja a színeket)
+  function lockWB() {
+    try {
+      var tr = S.stream && S.stream.getVideoTracks()[0];
+      if (!tr || S.wbLocked || !tr.getCapabilities) return;
+      var cap = tr.getCapabilities(), set = tr.getSettings();
+      if ((cap.whiteBalanceMode || []).indexOf('manual') >= 0 && set.colorTemperature) {
+        S.wbLocked = true;
+        tr.applyConstraints({ advanced: [{ whiteBalanceMode: 'manual', colorTemperature: set.colorTemperature }] }).catch(function () { S.wbLocked = false; });
+      }
+    } catch (e) { }
+  }
+  function reclassify() {
+    var r = Vision.classify(S.samples);
+    S.state = r.labels; S.margin = r.margin; S.edited = {}; S.sug = null; S.mode = 'paint'; S.swapFirst = null;
+  }
   function stopPlay() { if (S.token) S.token.stop = true; S.token = null; S.playing = false; }
 
   function detectLang() {
@@ -51,21 +68,23 @@
       '<button class="btn big sec" id="bDemo">' + esc(T('btnDemo')) + '</button>' +
       '<p class="muted">🔒 ' + esc(T('privacy')) + '</p></div>' +
       '<div class="card"><details><summary>' + esc(T('helpTitle')) + '</summary><p>' + esc(T('helpBody')) + '</p></details></div>');
-    document.getElementById('bCam').onclick = function () { S.scanIdx = 0; S.scanned = []; S.pending = null; go('scan'); };
+    document.getElementById('bCam').onclick = function () { S.scanIdx = 0; S.scanned = []; S.pending = null; S.rescan = null; go('scan'); };
     document.getElementById('bMan').onclick = function () {
       var st = []; for (var i = 0; i < 54; i++) st[i] = (i % 9 === 4) ? Math.floor(i / 9) : -1;
-      S.state = st; go('check');
+      S.state = st; S.samples = null; S.margin = null; S.edited = {}; S.rescan = null; go('check');
     };
     document.getElementById('bDemo').onclick = function () {
       var st = Cube.solved(), mv = Cube.ALL_MOVES;
       for (var j = 0; j < 30; j++) st = Cube.applyMove(st, mv[Math.floor(Math.random() * mv.length)]);
-      S.state = st; startGuide();
+      S.state = st; S.samples = null; S.margin = null; S.edited = {}; startGuide();
     };
   }
 
   /* ---------- beolvasás ---------- */
   function scan() {
     stopPlay();
+    var rescan = S.rescan != null;
+    if (rescan) S.scanIdx = SCAN_ORDER.findIndex(function (o) { return o.f === S.rescan; });
     var cur = SCAN_ORDER[S.scanIdx];
     var dots = SCAN_ORDER.map(function (o, i) { return '<b class="' + (i < S.scanIdx ? 'done' : i === S.scanIdx ? 'on' : '') + '"></b>'; }).join('');
     shell('<div class="card"><h2>' + esc(T('scanTitle')) + '</h2><div class="dots">' + dots + '</div>' +
@@ -73,17 +92,18 @@
       '<p>' + tc('scanShow', { c: cur.f, t: cur.top }) + '</p>' +
       '<div class="vid" id="vid"><video id="video" playsinline muted autoplay></video><div class="frame" id="frame"></div></div>' +
       '<p class="muted" id="aim">' + esc(T('scanAim')) + '</p>' +
-      '<div class="row"><span class="muted">' + esc(T('scanSeen')) + '</span><div class="seen" id="seen"></div></div>' +
+      '<div class="row"><span class="muted">' + esc(T('scanSeen')) + '</span><div class="seen" id="seen"></div><span class="muted">' + esc(T('scanGuess')) + '</span><div class="seen" id="guess"></div></div>' +
       '<div id="warn"></div><p class="err" id="camErr"></p>' +
       '<div class="row"><button class="btn sec" id="bBack">' + esc(T('btnBack')) + '</button><button class="btn" id="bShot">' + esc(T('scanShot')) + '</button></div></div>');
     document.getElementById('bBack').onclick = function () {
-      if (S.scanIdx > 0) { S.scanIdx--; S.scanned.pop(); S.pending = null; go('scan', true); } else go('home');
+      if (rescan) { S.rescan = null; S.pending = null; go('check'); }
+      else if (S.scanIdx > 0) { S.scanIdx--; S.scanned.pop(); S.pending = null; go('scan', true); } else go('home');
     };
-    var video = document.getElementById('video'), seen = document.getElementById('seen');
+    var video = document.getElementById('video'), seen = document.getElementById('seen'), guessEl = document.getElementById('guess');
     var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     function geom() {
       var vw = video.videoWidth, vh = video.videoHeight; if (!vw) return null;
-      var size = 0.7 * Math.min(vw, vh);
+      var size = 0.5 * Math.min(vw, vh);
       return { vw: vw, vh: vh, sq: { x: (vw - size) / 2, y: (vh - size) / 2, size: size } };
     }
     function grab() {
@@ -104,6 +124,7 @@
       if (S.screen !== 'scan') { clearInterval(timer); return; }
       var s = grab(); if (!s) return;
       seen.innerHTML = s.map(function (c) { return '<i style="background:rgb(' + c.map(Math.round).join(',') + ')"></i>'; }).join('');
+      guessEl.innerHTML = s.map(function (c) { return '<i style="background:' + PAL[Vision.nominalGuess(c)] + '"></i>'; }).join('');
     }, 300);
     function startStream() {
       if (S.stream) { video.srcObject = S.stream; return; }
@@ -117,25 +138,41 @@
       var shots = [], n = 0;
       (function take() {
         var s = grab(); if (s) shots.push(s);
-        if (++n < 5) return setTimeout(take, 60);
+        if (++n < 5) return setTimeout(take, 120);
         if (!shots.length) { document.getElementById('camErr').textContent = T('camFail'); return; }
         var med = [];
         for (var i = 0; i < 9; i++) { var ch = []; for (var c = 0; c < 3; c++) { var v = shots.map(function (x) { return x[i][c]; }).sort(function (a, b) { return a - b; }); ch.push(v[v.length >> 1]); } med.push(ch); }
         var guess = Vision.nominalGuess(med[4]);
-        if (guess !== cur.f && !S.pending) {
-          S.pending = med;
-          document.getElementById('warn').innerHTML = '<div class="warn">' + tc('scanWarn', { c: cur.f }) + '<div class="row" style="margin-top:8px"><button class="btn sec" id="bUse">' + esc(T('scanUse')) + '</button><button class="btn" id="bRetry">' + esc(T('scanRetry')) + '</button></div></div>';
-          document.getElementById('bUse').onclick = function () { var m = S.pending; S.pending = null; accept(m); };
-          document.getElementById('bRetry').onclick = function () { S.pending = null; document.getElementById('warn').innerHTML = ''; };
-        } else accept(med);
+        if (dupCentre(med[4])) showWarn('scanDup', med, true);
+        else if (guess !== cur.f) showWarn('scanWarn', med, false);
+        else accept(med);
       })();
     };
+    // más (már beolvasott) oldal közepével majdnem azonos színű-e az új közép
+    function dupCentre(rgb) {
+      var lab = Vision.rgb2lab(rgb), others = [];
+      if (rescan) { for (var f = 0; f < 6; f++) if (f !== S.rescan && S.samples) others.push(S.samples[f * 9 + 4]); }
+      else S.scanned.forEach(function (m, i) { if (i !== S.scanIdx && m) others.push(m[4]); });
+      return others.some(function (o) { return Vision.dist(lab, Vision.rgb2lab(o)) < 14; });
+    }
+    function showWarn(key, med, dup) {
+      S.pending = med;
+      var msg = dup ? esc(T('scanDup')) : tc('scanWarn', { c: cur.f });
+      document.getElementById('warn').innerHTML = '<div class="warn">' + msg + '<div class="row" style="margin-top:8px"><button class="btn sec" id="bUse">' + esc(T('scanUse')) + '</button><button class="btn" id="bRetry">' + esc(T('scanRetry')) + '</button></div></div>';
+      document.getElementById('bUse').onclick = function () { var m = S.pending; S.pending = null; accept(m); };
+      document.getElementById('bRetry').onclick = function () { S.pending = null; document.getElementById('warn').innerHTML = ''; };
+    }
     function accept(med) {
-      S.scanned[S.scanIdx] = med; S.scanIdx++; S.pending = null;
+      S.pending = null; lockWB();
+      if (rescan) {
+        for (var i = 0; i < 9; i++) S.samples[S.rescan * 9 + i] = med[i];
+        S.rescan = null; reclassify(); stopCamera(); return go('check');
+      }
+      S.scanned[S.scanIdx] = med; S.scanIdx++;
       if (S.scanIdx < 6) return go('scan', true);
       var samples = [];
       for (var f = 0; f < 6; f++) { var idx = SCAN_ORDER.findIndex(function (o) { return o.f === f; }); samples = samples.concat(S.scanned[idx]); }
-      S.state = Vision.classify(samples).labels;
+      S.samples = samples; reclassify();
       stopCamera(); go('check');
     }
   }
@@ -143,22 +180,78 @@
   /* ---------- színek ellenőrzése / kézi megadás ---------- */
   function check() {
     stopCamera(); stopPlay();
-    var sw = PAL.map(function (c, i) { return '<div class="sw' + (i === S.paint ? ' sel' : '') + '" data-c="' + i + '" style="background:' + c + '" title="' + esc(I18n.color(i)) + '"></div>'; }).join('');
+    var sw = PAL.map(function (c, i) { return '<div class="sw' + (i === S.paint ? ' sel' : '') + '" data-c="' + i + '" style="background:' + c + '" title="' + esc(I18n.color(i)) + '"><span class="n"></span></div>'; }).join('');
+    var rs = S.samples ? '<div class="rescan"><span class="muted">' + esc(T('rescanFace')) + '</span>' + PAL.map(function (c, i) { return '<button type="button" data-f="' + i + '" style="background:' + c + '" title="' + esc(I18n.color(i)) + '">↻</button>'; }).join('') + '</div>' : '';
     shell('<div class="card"><h2>' + esc(T('checkTitle')) + '</h2><p>' + esc(T('checkHelp')) + '</p>' +
-      '<div class="muted">' + esc(T('paletteLabel')) + '</div><div class="palette" id="pal">' + sw + '</div>' +
-      '<div id="net"></div><p class="err" id="verr"></p>' +
-      '<div class="row"><button class="btn sec" id="bRe">' + esc(T('checkRescan')) + '</button><button class="btn" id="bGo">' + esc(T('checkSolve')) + '</button></div></div>');
+      '<div class="modes"><button type="button" class="mode" id="mPaint">' + esc(T('paintMode')) + '</button><button type="button" class="mode" id="mSwap">' + esc(T('swapMode')) + '</button></div>' +
+      '<div class="muted" id="modeHelp"></div><div class="palette" id="pal">' + sw + '</div>' +
+      '<div id="fix"></div><div id="net"></div><p class="err" id="verr"></p>' + rs +
+      '<div class="row"><button class="btn sec" id="bRe">' + esc(T('checkRescan')) + '</button><button class="btn" id="bGo">' + esc(T('checkSolve')) + '</button></div>' +
+      (S.samples ? '<p><button type="button" class="mode" id="bExp">' + esc(T('exportData')) + '</button></p>' : '') + '</div>');
     document.querySelectorAll('.sw').forEach(function (e) {
-      e.onclick = function () { S.paint = +e.getAttribute('data-c'); document.querySelectorAll('.sw').forEach(function (x) { x.classList.toggle('sel', x === e); }); };
+      e.onclick = function () { S.mode = 'paint'; S.paint = +e.getAttribute('data-c'); document.querySelectorAll('.sw').forEach(function (x) { x.classList.toggle('sel', x === e); }); draw(); };
     });
-    function draw() {
-      Render3D.renderNet(document.getElementById('net'), S.state, { onTap: function (i) { S.state[i] = S.paint; draw(); } });
-      var v = Cube.validate(S.state);
-      document.getElementById('verr').textContent = v.ok ? '' : T('err_' + v.code);
+    function setMode(m) { S.mode = m; S.swapFirst = null; draw(); }
+    document.getElementById('mPaint').onclick = function () { setMode('paint'); };
+    document.getElementById('mSwap').onclick = function () { setMode('swap'); };
+    function tap(i) {
+      S.sug = null;
+      if (S.mode === 'swap') {
+        if (S.swapFirst === null) { S.swapFirst = i; return draw(); }
+        if (S.swapFirst !== i) {
+          var t = S.state[i]; S.state[i] = S.state[S.swapFirst]; S.state[S.swapFirst] = t;
+          S.edited[i] = true; S.edited[S.swapFirst] = true;
+        }
+        S.swapFirst = null; return draw();
+      }
+      S.state[i] = S.paint; S.edited[i] = true; draw();
+    }
+    function suggestLater(v) {
+      clearTimeout(S.sugTimer);
+      if (v.ok || v.code === 'count') return;
+      S.sugTimer = setTimeout(function () {
+        if (S.screen !== 'check') return;
+        var eff = S.state.map(function (_, i) { return S.edited[i] ? 99 : (S.margin ? S.margin[i] : 10); });
+        var r = Fix.suggest(S.state, eff);
+        if (r && !Cube.validate(S.state).ok) { S.sug = r; draw(true); }
+      }, 150);
+    }
+    function draw(keepSug) {
+      if (!keepSug) S.sug = null;
+      var v = Cube.validate(S.state), cnt = [0, 0, 0, 0, 0, 0];
+      S.state.forEach(function (c) { if (c >= 0 && c <= 5) cnt[c]++; });
+      document.querySelectorAll('.sw').forEach(function (e) {
+        var c = +e.getAttribute('data-c'), n = e.querySelector('.n');
+        n.textContent = cnt[c] + '/9'; n.classList.toggle('off', cnt[c] !== 9);
+        e.classList.toggle('sel', S.mode === 'paint' && c === S.paint);
+      });
+      document.getElementById('mPaint').classList.toggle('on', S.mode === 'paint');
+      document.getElementById('mSwap').classList.toggle('on', S.mode === 'swap');
+      document.getElementById('modeHelp').textContent = S.mode === 'swap' ? T('swapHelp') : '';
+      var bad = (!v.ok && v.code === 'piece' && v.bad) ? v.bad : [];
+      var hint = S.sug ? S.sug.changed : [];
+      Render3D.renderNet(document.getElementById('net'), S.state, { onTap: tap, bad: bad, hint: hint, sel: S.swapFirst === null ? -1 : S.swapFirst });
+      var msg = v.ok ? '' : T('err_' + v.code) + (bad.length ? ' ' + T('badNote') : '');
+      document.getElementById('verr').textContent = msg;
       document.getElementById('bGo').disabled = !v.ok;
+      var fx = document.getElementById('fix');
+      if (S.sug) {
+        fx.innerHTML = '<div class="warn"><p>' + esc(S.sug.kind === 'rot' ? T('fixRot') : T('fixSwap', { n: S.sug.changed.length })) + '</p><button class="btn" id="bFix">' + esc(T('fixApply')) + '</button></div>';
+        document.getElementById('bFix').onclick = function () { S.state = S.sug.state.slice(); S.sug = null; S.swapFirst = null; draw(); };
+      } else fx.innerHTML = '';
+      if (!keepSug) suggestLater(v);
     }
     draw();
-    document.getElementById('bRe').onclick = function () { S.scanIdx = 0; S.scanned = []; S.pending = null; go('scan'); };
+    document.querySelectorAll('.rescan button').forEach(function (b) {
+      b.onclick = function () { S.rescan = +b.getAttribute('data-f'); S.pending = null; go('scan'); };
+    });
+    var ex = document.getElementById('bExp');
+    if (ex) ex.onclick = function () {
+      var data = JSON.stringify({ samples: S.samples.map(function (p) { return p.map(Math.round); }), labels: S.state, margin: S.margin ? S.margin.map(function (m) { return Math.round(m * 10) / 10; }) : null });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'cube-scan.json';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    document.getElementById('bRe').onclick = function () { S.scanIdx = 0; S.scanned = []; S.pending = null; S.rescan = null; go('scan'); };
     document.getElementById('bGo').onclick = startGuide;
   }
 

@@ -17,10 +17,23 @@ function scan(state, sigma, cast, glare) {
   }
   return out;
 }
-function run(name, sigma, cast, glare, n, minAcc) {
+// laptop-kamera: laponként automatikus fehéregyensúly (a lap átlagszínét semlegesre húzza, strength erősséggel)
+function awb(samples, strength) {
+  const out = samples.map(p => p.slice());
+  for (let f = 0; f < 6; f++) {
+    const m = [0, 0, 0];
+    for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) m[k] += samples[f * 9 + i][k] / 9;
+    const g = (m[0] + m[1] + m[2]) / 3;
+    for (let i = 0; i < 9; i++) for (let k = 0; k < 3; k++) out[f * 9 + i][k] = Math.min(255, samples[f * 9 + i][k] * (1 + strength * (g / m[k] - 1)));
+  }
+  return out;
+}
+function run(name, sigma, cast, glare, n, minAcc, opts) {
+  opts = opts || {};
   let wrong = 0, total = 0, bad = 0;
   for (let t = 0; t < n; t++) {
-    const st = scramble(), r = V.classify(scan(st, sigma, cast, glare));
+    let sm; const st = scramble(); sm = scan(st, sigma, cast, glare); if (opts.awb) sm = awb(sm, opts.awb);
+    const r = V.classify(sm, { wb: opts.wb });
     let w = 0; for (let i = 0; i < 54; i++) if (r.labels[i] !== st[i]) w++;
     wrong += w; total += 54; if (w) bad++;
   }
@@ -32,6 +45,12 @@ let ok = true;
 ok &= run('jó fény (zaj 6, szín ±3%)', 6, 0.03, false, 300, 0.999);
 ok &= run('közepes (zaj 12, szín ±8%)', 12, 0.08, false, 300, 0.99);
 ok &= run('nehéz (zaj 15, szín ±12%, fény)', 15, 0.12, true, 300, 0.95);
+// fehéregyensúly-illesztés hatása (laponkénti automatikus fehéregyensúly mellett)
+{
+  const a = run('AWB 0.8, illesztés nélkül', 8, 0.05, false, 300, 0, { awb: 0.8, wb: false });
+  const b = run('AWB 0.8, illesztéssel   ', 8, 0.05, false, 300, 0.97, { awb: 0.8 });
+  ok &= b;
+}
 // nominalGuess
 let g = 0; for (let i = 0; i < 6; i++) if (V.nominalGuess(V.NOMINAL[i]) === i) g++;
 console.log('nominalGuess ' + g + '/6'); ok &= g === 6;

@@ -114,7 +114,8 @@
       html += '<div class="net-face" style="grid-column:' + (o[0] + 1) + ' / span 3;grid-row:' + (o[1] + 1) + ' / span 3">';
       for (var i = 0; i < 9; i++) {
         var idx = fi * 9 + i, v = state[idx], center = i === 4;
-        html += '<button type="button" class="net-st' + (center ? ' center' : '') + '" data-i="' + idx + '" style="background:' + ((v >= 0 && v <= 5) ? PALETTE[v] : GREY) + '"' + (center ? ' disabled' : '') + ' aria-label="' + f + (i + 1) + '"></button>';
+        var cls = (center ? ' center' : '') + (opts.bad && opts.bad.indexOf(idx) >= 0 ? ' bad' : '') + (opts.hint && opts.hint.indexOf(idx) >= 0 ? ' hint' : '') + (opts.sel === idx ? ' sel' : '');
+        html += '<button type="button" class="net-st' + cls + '" data-i="' + idx + '" style="background:' + ((v >= 0 && v <= 5) ? PALETTE[v] : GREY) + '"' + (center ? ' disabled' : '') + ' aria-label="' + f + (i + 1) + '"></button>';
       }
       html += '</div>';
     });
