@@ -138,11 +138,15 @@
     return res;
   }
 
-  // melyik szabványos színhez van a legközelebb (a közép-matrica ellenőrzéséhez): visszaad egy lapszámot
-  function nominalGuess(rgb) {
-    var l = rgb2lab(rgb), best = 0, bd = 1e9;
-    NOMINAL.forEach(function (n, i) { var d = dist(l, rgb2lab(n)); if (d < bd) { bd = d; best = i; } });
-    return best;
+  // melyik szabványos színhez van a legközelebb (a közép-matrica ellenőrzéséhez): visszaad egy lapszámot.
+  // allowed (opcionális): csak ezek közül választ (pl. a még be nem olvasott lapok), így a már látott színekkel nem tévesztheti össze
+  function nominalGuess(rgb, allowed) {
+    var l = rgb2lab(rgb), best = -1, bd = 1e9;
+    NOMINAL.forEach(function (n, i) {
+      if (allowed && allowed.indexOf(i) < 0) return;
+      var d = dist(l, rgb2lab(n)); if (d < bd) { bd = d; best = i; }
+    });
+    return best < 0 ? 0 : best;
   }
 
   /* Képből mintavétel: data = ImageData.data, w, h; négyzet {x,y,size} (képpont). Cellánként a középső ~35% mediánja. */
@@ -162,12 +166,31 @@
   }
   function med(a) { if (!a.length) return 0; a.sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
 
+  /* A középső matrica a várt lapé-e? Az engedélyezett lapok közül a legközelebbi nyer, de ha a várt szín távolsága legfeljebb
+     1,3-szorosa a legjobbénak, azt is elfogadjuk (színeltolódás: pl. meleg fényben a narancs a pirosra hasonlít). */
+  function centreMatches(rgb, expected, allowed) {
+    var l = rgb2lab(rgb), best = 1e9, bi = -1, de = 1e9;
+    NOMINAL.forEach(function (n, i) {
+      if (allowed && allowed.indexOf(i) < 0) return;
+      var d = dist(l, rgb2lab(n)); if (i === expected) de = d; if (d < best) { best = d; bi = i; }
+    });
+    return { ok: bi === expected || de <= best * 1.3 + 2, guess: bi < 0 ? 0 : bi };
+  }
+
   /* Automatikus fotózás segédei */
   // két minta (9 db [r,g,b]) legnagyobb csatornánkénti eltérése
   function frameDiff(a, b) {
     var m = 0;
     for (var i = 0; i < 9; i++) for (var k = 0; k < 3; k++) { var d = Math.abs(a[i][k] - b[i][k]); if (d > m) m = d; }
     return m;
+  }
+  // tűrő eltérés: cellánként a legnagyobb csatorna-eltérés, és a SORBAN MÁSODIK legnagyobbat adjuk vissza,
+  // így egyetlen cella (pl. a matrica széle, csillanás, kézremegés) nem billenti ki az egész képet
+  function frameDiffRobust(a, b) {
+    var d = [];
+    for (var i = 0; i < 9; i++) { var m = 0; for (var k = 0; k < 3; k++) { var x = Math.abs(a[i][k] - b[i][k]); if (x > m) m = x; } d.push(m); }
+    d.sort(function (x, y) { return y - x; });
+    return d[1];
   }
   // több minta cellánkénti, csatornánkénti mediánja
   function medianOf(list) {
@@ -179,21 +202,22 @@
     }
     return out;
   }
-  // kockalapnak látszik-e: minden cella világos (nem sötét háttér/kéz árnyéka), és a cellák többségének színe a kocka színeihez közel esik
+  // kockalapnak látszik-e: a cellák nem sötétek (nem háttér/kéz árnyéka), és legalább 6 cella a kocka valamelyik színéhez
+  // közel esik (valódi kamerán a színek eltérnek a névlegestől, ezért tág a küszöb). near: a közeli cellák száma.
   function looksLikeFace(s) {
-    var distinct = {}, near = 0;
+    var distinct = {}, near = 0, dark = 0;
     for (var i = 0; i < 9; i++) {
-      if (Math.max(s[i][0], s[i][1], s[i][2]) < 70) return { face: false, distinct: 0 };
+      if (Math.max(s[i][0], s[i][1], s[i][2]) < 40) { dark++; continue; }
       var lab = rgb2lab(s[i]), best = 1e9, bi = 0;
       for (var n = 0; n < 6; n++) { var d = dist(lab, rgb2lab(NOMINAL[n])); if (d < best) { best = d; bi = n; } }
-      if (best < 70) { near++; distinct[bi] = 1; }
+      if (best < 85) { near++; distinct[bi] = 1; }
     }
-    var nd = Object.keys(distinct).length;
-    // legfeljebb 2 kiugró cella (csillanás). distinct = hány különböző kockaszín látszik: egyszínű képnél (fal, kéz,
-    // vagy egy kész oldal) 1, ezért az automatikus fotózás ilyenkor nem sül el, hanem a kézi gombot kéri.
-    return { face: near >= 7, distinct: near >= 7 ? nd : 0 };
+    var nd = Object.keys(distinct).length, face = dark <= 1 && near >= 6;
+    // distinct = hány különböző kockaszín látszik: egyszínű képnél (fal, kéz, vagy egy kész oldal) 1, ezért az
+    // automatikus fotózás ilyenkor nem sül el, hanem a kézi gombot kéri.
+    return { face: face, distinct: face ? nd : 0, near: near, dark: dark };
   }
 
-  var API = { frameDiff: frameDiff, medianOf: medianOf, looksLikeFace: looksLikeFace, classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
+  var API = { centreMatches: centreMatches, frameDiff: frameDiff, frameDiffRobust: frameDiffRobust, medianOf: medianOf, looksLikeFace: looksLikeFace, classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Vision = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -67,6 +67,13 @@ ok &= run('nehéz (zaj 15, szín ±12%, fény)', 15, 0.12, true, 300, 0.95);
   // egyszínű kép (fal, bőrszín, faasztal, kész oldal) nem sül el automatikusan: distinct < 2
   [[185, 185, 185], [170, 130, 100], [120, 120, 125], V.NOMINAL[3]].forEach(c => { const r = V.looksLikeFace(face.map(() => c.slice())); ok &= r.distinct < 2; });
   ok &= V.medianOf([face]).length === 9;
+  // tűrő eltérés: egy kiugró cella nem számít, két kiugró már igen
+  const one = face.map((p, i) => i === 0 ? p.map(v => 255 - v) : p.slice()), two = face.map((p, i) => i < 2 ? p.map(v => 255 - v) : p.slice());
+  ok &= V.frameDiffRobust(face, one) < 10 && V.frameDiffRobust(face, two) > 100;
+  // a közép ellenőrzése: minden szín magára illik, a másikra nem; színeltolódás mellett is elfogadja a várt narancsot
+  for (let i = 0; i < 6; i++) { ok &= V.centreMatches(V.NOMINAL[i], i).ok; ok &= !V.centreMatches(V.NOMINAL[i], (i + 1) % 6).ok || i === 1 || i === 4; }
+  ok &= !V.centreMatches(V.NOMINAL[4], 1, [1, 5, 4, 0, 3]).ok; // piros a narancs helyett: elutasít
+  ok &= V.centreMatches([240 * 1.0, 96, 21], 1, [1, 5, 0, 3]).ok;  // meleg fényben pirosas narancs: a piros már be van olvasva (nincs a listában)
   console.log('auto-segédek', ok ? 'rendben' : 'HIBA');
 }
 // rögzített (kézzel javított) matricák: megmaradnak, és a darabszám minden színből 9
