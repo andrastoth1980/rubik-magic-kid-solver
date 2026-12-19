@@ -4,7 +4,7 @@
   var D = {};
 
   D.en = {
-    title: 'Cube Helper',
+    title: 'Rubik Magic Kid Solver',
     subtitle: "Show your Rubik's Cube to the camera and I will teach you, step by step, how to solve it.",
     btnCamera: '📷 Scan my cube', btnManual: '🎨 Enter the colors by hand', btnDemo: '🎲 Try a mixed-up demo cube',
     privacy: 'The camera picture stays on your device. Nothing is uploaded.',
@@ -52,7 +52,7 @@
   };
 
   D.hu = {
-    title: 'Kockasegéd',
+    title: 'Rubik Magic Kid Solver',
     subtitle: 'Mutasd meg a Rubik-kockádat a kamerának, és lépésről lépésre megtanítom, hogyan rakd ki.',
     btnCamera: '📷 Kocka beolvasása', btnManual: '🎨 Színek megadása kézzel', btnDemo: '🎲 Kipróbálom egy összekevert mintakockával',
     privacy: 'A kamera képe az eszközödön marad. Semmi nem kerül feltöltésre.',
@@ -100,7 +100,7 @@
   };
 
   D.de = {
-    title: 'Würfel-Helfer',
+    title: 'Rubik Magic Kid Solver',
     subtitle: 'Zeige deinen Zauberwürfel der Kamera, und ich bringe dir Schritt für Schritt bei, wie du ihn löst.',
     btnCamera: '📷 Würfel scannen', btnManual: '🎨 Farben von Hand eingeben', btnDemo: '🎲 Mit einem verdrehten Demo-Würfel ausprobieren',
     privacy: 'Das Kamerabild bleibt auf deinem Gerät. Nichts wird hochgeladen.',
@@ -148,7 +148,7 @@
   };
 
   D.fr = {
-    title: 'Aide Rubik',
+    title: 'Rubik Magic Kid Solver',
     subtitle: 'Montre ton Rubik’s Cube à la caméra et je t’apprends, étape par étape, à le résoudre.',
     btnCamera: '📷 Scanner mon cube', btnManual: '🎨 Saisir les couleurs à la main', btnDemo: '🎲 Essayer avec un cube de démo mélangé',
     privacy: 'L’image de la caméra reste sur ton appareil. Rien n’est envoyé.',
@@ -196,7 +196,7 @@
   };
 
   D.es = {
-    title: 'Ayudante del Cubo',
+    title: 'Rubik Magic Kid Solver',
     subtitle: 'Enséñale tu cubo de Rubik a la cámara y te enseñaré, paso a paso, cómo resolverlo.',
     btnCamera: '📷 Escanear mi cubo', btnManual: '🎨 Introducir los colores a mano', btnDemo: '🎲 Probar con un cubo de demostración mezclado',
     privacy: 'La imagen de la cámara se queda en tu dispositivo. No se sube nada.',
@@ -244,7 +244,7 @@
   };
 
   D.it = {
-    title: 'Aiuto Cubo',
+    title: 'Rubik Magic Kid Solver',
     subtitle: 'Mostra il tuo cubo di Rubik alla fotocamera e ti insegnerò, passo dopo passo, come risolverlo.',
     btnCamera: '📷 Scansiona il mio cubo', btnManual: '🎨 Inserisci i colori a mano', btnDemo: '🎲 Prova con un cubo dimostrativo mescolato',
     privacy: 'L’immagine della fotocamera resta sul tuo dispositivo. Non viene caricato nulla.',
@@ -292,7 +292,7 @@
   };
 
   D.pl = {
-    title: 'Pomocnik Kostki',
+    title: 'Rubik Magic Kid Solver',
     subtitle: 'Pokaż swoją kostkę Rubika kamerze, a krok po kroku nauczę Cię, jak ją ułożyć.',
     btnCamera: '📷 Zeskanuj moją kostkę', btnManual: '🎨 Wpisz kolory ręcznie', btnDemo: '🎲 Wypróbuj na pomieszanej kostce demo',
     privacy: 'Obraz z kamery zostaje na Twoim urządzeniu. Nic nie jest wysyłane.',
