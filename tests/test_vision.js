@@ -74,6 +74,11 @@ ok &= run('nehéz (zaj 15, szín ±12%, fény)', 15, 0.12, true, 300, 0.95);
   for (let i = 0; i < 6; i++) { ok &= V.centreMatches(V.NOMINAL[i], i).ok; ok &= !V.centreMatches(V.NOMINAL[i], (i + 1) % 6).ok || i === 1 || i === 4; }
   ok &= !V.centreMatches(V.NOMINAL[4], 1, [1, 5, 4, 0, 3]).ok; // piros a narancs helyett: elutasít
   ok &= V.centreMatches([240 * 1.0, 96, 21], 1, [1, 5, 0, 3]).ok;  // meleg fényben pirosas narancs: a piros már be van olvasva (nincs a listában)
+  // egyetlen engedélyezett lap: a rossz színt akkor is elutasítja; a jó (kissé eltolt) színt elfogadja
+  ok &= !V.centreMatches(V.NOMINAL[2], 3, [3]).ok;
+  ok &= !V.centreMatches([30, 90, 200], 3, [3]).ok;
+  ok &= V.centreMatches([225, 225, 220], 3, [3]).ok;
+  ok &= V.centreMatches([240, 96, 21], 1, [1]).ok;
   console.log('auto-segédek', ok ? 'rendben' : 'HIBA');
 }
 // rögzített (kézzel javított) matricák: megmaradnak, és a darabszám minden színből 9

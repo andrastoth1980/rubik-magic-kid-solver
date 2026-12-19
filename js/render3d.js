@@ -12,6 +12,7 @@
     this.S = S;
     host.innerHTML = '<div class="cv-scene"><div class="cv-cube"></div></div>';
     this.scene = host.firstChild;
+    if (opts.mini) host.firstChild.classList.add('mini');
     this.cube = this.scene.firstChild;
     this.rx = -28; this.ry = -38;
     this.cubies = [];
@@ -39,6 +40,7 @@
     }
     this.place();
     this.applyView();
+    if (opts.mini) { this.scene.setAttribute('aria-hidden', 'true'); return; } // díszítő ábra: nem fókuszálható, nincs kezelő
     // húzással forgatható a nézet
     var drag = null;
     this.scene.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; try { self.scene.setPointerCapture(e.pointerId); } catch (_) { } });
@@ -136,7 +138,7 @@
   function renderNet(host, state, opts) {
     opts = opts || {};
     var lay = { U: [3, 0], L: [0, 3], F: [3, 3], R: [6, 3], B: [9, 3], D: [3, 6] };
-    var html = '<div class="net">';
+    var html = '<div class="net"' + (opts.onTap ? '' : ' aria-hidden="true"') + '>';
     Cube.FACES.forEach(function (f, fi) {
       var o = lay[f];
       html += '<div class="net-face" style="grid-column:' + (o[0] + 1) + ' / span 3;grid-row:' + (o[1] + 1) + ' / span 3">';
@@ -144,7 +146,9 @@
         var idx = fi * 9 + i, v = state[idx], center = i === 4;
         var cls = (center ? ' center' : '') + (opts.bad && opts.bad.indexOf(idx) >= 0 ? ' bad' : '') + (opts.hint && opts.hint.indexOf(idx) >= 0 ? ' hint' : '') + (opts.sel === idx ? ' sel' : '');
         var cname = (v >= 0 && v <= 5 && root.I18n) ? root.I18n.color(v) : '';
-        html += '<button type="button" class="net-st' + cls + '" data-i="' + idx + '" style="background:' + ((v >= 0 && v <= 5) ? PALETTE[v] : GREY) + '"' + (center ? ' disabled' : '') + ' aria-label="' + f + (i + 1) + (cname ? ': ' + cname : '') + '"></button>';
+        // koppintás nélküli (csak megjelenítő) háló: nem fókuszálható elemek, hogy a billentyűzet ne akadjon el 48 halott gombon
+        if (opts.onTap) html += '<button type="button" class="net-st' + cls + '" data-i="' + idx + '" style="background:' + ((v >= 0 && v <= 5) ? PALETTE[v] : GREY) + '"' + (center ? ' disabled' : '') + ' aria-label="' + f + (i + 1) + (cname ? ': ' + cname : '') + '"></button>';
+        else html += '<div class="net-st' + cls + '" data-i="' + idx + '" style="background:' + ((v >= 0 && v <= 5) ? PALETTE[v] : GREY) + ';cursor:default"></div>';
       }
       html += '</div>';
     });

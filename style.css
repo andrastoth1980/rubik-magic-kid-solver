@@ -74,7 +74,6 @@ p { margin: 0 0 10px; }
 details summary { cursor: pointer; font-weight: 600; }
 
 .autoopt { display: block; margin: 8px 0 2px; }
-.automsg { min-height: 1.4em; margin: 2px 0 6px; font-weight: 600; }
 .vid .frame.holding { border-color: #f3c77a; }
 .vid .frame.ok { border-color: #16a34a; box-shadow: 0 0 0 9999px rgba(22,163,74,.25); }
 
@@ -100,3 +99,40 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 [aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .stage:focus { outline: none; }
 .mv.active::before { content: "▶"; margin-right: 2px; }
+
+/* ---- egyszerű, gyerekbarát beolvasás ---- */
+.topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.topbar .dots { display: flex; gap: 8px; flex: 1; justify-content: center; align-items: center; }
+.dots b.dot, .dot { width: 28px; height: 28px; border-radius: 50%; background: #d9dde8; border: 2px solid #c0c6d6; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; text-shadow: 0 0 2px #000; }
+.dots b.dot.done, .dot.done { border-color: rgba(0,0,0,.35); }
+.dots b.dot.on, .dot.on { width: 38px; height: 38px; border: 3px solid #1c2230; animation: dotpulse 1.2s ease-in-out infinite; }
+@keyframes dotpulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+.kidline { font-size: 1.25rem; font-weight: 700; margin: 6px 0; }
+.turnrow { display: flex; align-items: center; gap: 12px; margin: 4px 0 8px; }
+.turnrow .kidmove { margin: 0; font-weight: 600; }
+.cv-scene.mini { height: 110px; width: 110px; flex: none; touch-action: auto; pointer-events: none; cursor: default; }
+.vid { position: relative; }
+.vstatus { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; padding: 8px 10px; background: rgba(0,0,0,.6); color: #fff; font-weight: 800; font-size: 1.2rem; min-height: 1.6em; pointer-events: none; }
+.vstatus .facechip { vertical-align: -3px; }
+.ring { position: absolute; top: 10px; right: 10px; width: 46px; height: 46px; border-radius: 50%; display: none; background: conic-gradient(#16a34a calc(var(--p, 0) * 360deg), rgba(255,255,255,.45) 0); -webkit-mask: radial-gradient(circle, transparent 14px, #000 15px); mask: radial-gradient(circle, transparent 14px, #000 15px); }
+.ring.on { display: block; }
+.btn.big { width: 100%; font-size: 1.3rem; padding: 16px; margin: 10px 0 4px; }
+.btn.pulse { animation: btnpulse 1s ease-in-out infinite; }
+@keyframes btnpulse { 0%,100% { box-shadow: 0 0 0 0 rgba(31,79,209,.55); } 50% { box-shadow: 0 0 0 12px rgba(31,79,209,0); } }
+.adv { margin-top: 10px; }
+.adv summary { cursor: pointer; font-weight: 600; }
+.adv .adult { margin-top: 8px; }
+.bigface { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 260px; margin: 10px auto; }
+.bf { aspect-ratio: 1; border-radius: 10px; border: 2px solid rgba(0,0,0,.35); }
+.bf.ask { outline: 5px solid #1c2230; outline-offset: 2px; animation: blink 0.9s ease-in-out infinite; }
+.cbtns { display: flex; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.cbtn { flex: 1; min-width: 130px; display: flex; align-items: center; justify-content: center; gap: 10px; font: inherit; font-size: 1.15rem; font-weight: 700; padding: 14px; background: #fff; color: #1c2230; border: 3px solid #1c2230; border-radius: 14px; cursor: pointer; min-height: 56px; }
+.cbtn i { width: 28px; height: 28px; border-radius: 7px; border: 2px solid rgba(0,0,0,.4); display: inline-block; }
+.netsmall { max-width: 320px; margin: 8px auto; }
+@media (prefers-reduced-motion: reduce) { .dot.on, .btn.pulse, .bf.ask { animation: none; } }
+
+.vstatus:empty { display: none; }
+[hidden] { display: none !important; }
+.cbtn i { flex: none; }
+
+.dot.lt { color: #1c2230; text-shadow: none; }

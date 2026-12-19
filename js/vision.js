@@ -169,12 +169,14 @@
   /* A középső matrica a várt lapé-e? Az engedélyezett lapok közül a legközelebbi nyer, de ha a várt szín távolsága legfeljebb
      1,3-szorosa a legjobbénak, azt is elfogadjuk (színeltolódás: pl. meleg fényben a narancs a pirosra hasonlít). */
   function centreMatches(rgb, expected, allowed) {
-    var l = rgb2lab(rgb), best = 1e9, bi = -1, de = 1e9;
+    var l = rgb2lab(rgb), best = 1e9, bi = -1, de = 1e9, bestAll = 1e9;
     NOMINAL.forEach(function (n, i) {
+      var d = dist(l, rgb2lab(n)); if (d < bestAll) bestAll = d;
       if (allowed && allowed.indexOf(i) < 0) return;
-      var d = dist(l, rgb2lab(n)); if (i === expected) de = d; if (d < best) { best = d; bi = i; }
+      if (i === expected) de = d; if (d < best) { best = d; bi = i; }
     });
-    return { ok: bi === expected || de <= best * 1.3 + 2, guess: bi < 0 ? 0 : bi };
+    // egyetlen engedélyezett lapnál (utolsó oldal, újrafotózás) is utasítson el, ha a várt szín távol van, a többi szín közül valamelyik viszont közel
+    return { ok: (bi === expected || de <= best * 1.3 + 2) && de <= bestAll * 1.8 + 12, guess: bi < 0 ? 0 : bi };
   }
 
   /* Automatikus fotózás segédei */
