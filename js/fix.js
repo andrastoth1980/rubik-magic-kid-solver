@@ -15,16 +15,17 @@
   }
   function rotTimes(s, f, k) { var x = s; for (var j = 0; j < k; j++) x = permFace(x, f, ROT); return x; }
 
-  // a 6 lap tükrözése (mirror) és laponkénti elforgatása (m: 2 bit lapnként, 0..3 negyedfordulat) tetszőleges 54 elemű tömbön
+  // ROTK[k][i]: k negyedfordulat után az i. matrica a lapon az eredeti ROTK[k][i]. helyről jön (előre kiszámított indextáblák)
+  var ROTK = [[0, 1, 2, 3, 4, 5, 6, 7, 8]];
+  for (var kk = 1; kk < 4; kk++) ROTK.push(ROTK[kk - 1].map(function (_, i) { return ROTK[kk - 1][ROT[i]]; }));
+  // a 6 lap tükrözése (mirror) és laponkénti elforgatása (m: 2 bit lapnként, 0..3 negyedfordulat) tetszőleges 54 elemű tömbön; egyetlen menetben
   function transform(arr, mirror, m) {
-    var base = arr, f;
-    if (mirror) for (f = 0; f < 6; f++) base = permFace(base, f, MIR);
-    var out = base.slice();
+    var out = new Array(54), f, i, k, tab;
     for (f = 0; f < 6; f++) {
-      var k = (m >> (2 * f)) & 3;
-      if (!k) continue;
-      var r = rotTimes(base, f, k);
-      for (var i = 0; i < 9; i++) out[f * 9 + i] = r[f * 9 + i];
+      k = (m >> (2 * f)) & 3; tab = ROTK[k];
+      var base = f * 9;
+      if (mirror) for (i = 0; i < 9; i++) out[base + i] = arr[base + MIR[tab[i]]];
+      else for (i = 0; i < 9; i++) out[base + i] = arr[base + tab[i]];
     }
     return out;
   }
@@ -124,6 +125,6 @@
     return findSwap(state, m);
   }
 
-  var API = { suggest: suggest, findOrientation: findOrientation, findSwap: findSwap, ROT: ROT, MIR: MIR };
+  var API = { suggest: suggest, findOrientation: findOrientation, findSwap: findSwap, transform: transform, popRot: popRot, ROT: ROT, MIR: MIR };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Fix = API;
 })(typeof window !== 'undefined' ? window : globalThis);

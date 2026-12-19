@@ -95,6 +95,28 @@
     }
     return par;
   }
+  /* Előszámított táblák (helyenként egyszer): a validate() sokszor fut (pl. 4096 tájolás), ezért nem építünk újra semmit hívásonként. */
+  var TABLES = {};
+  function firstIdxOf(fl) { // él: a hely "elsődleges" matricája (U/D lap, különben F/B lap)
+    var fi2 = fl.map(function (f) { return FL[f].face; });
+    var q3 = fi2.findIndex(function (f) { return f === 0 || f === 3; });
+    if (q3 < 0) q3 = fi2.findIndex(function (f) { return f === 2 || f === 5; });
+    return q3;
+  }
+  function tablesFor(posList, size) {
+    if (TABLES[size]) return TABLES[size];
+    var T = { homeIdx: {}, fsList: posList.map(facelets), cyc: [], homeCols: [], firstIdx: [], homeFirst: [] };
+    posList.forEach(function (p, idx) {
+      var fs = T.fsList[idx], m = 0;
+      fs.forEach(function (f) { m |= 1 << FL[f].face; });
+      T.homeIdx[m] = idx;
+      var n = fs.map(function (f) { return FL[f].normal; });
+      T.cyc[idx] = dot(cross(n[0], n[1]), p) > 0 ? [0, 1, 2] : [0, 2, 1];
+      if (size === 3) T.homeCols[idx] = T.cyc[idx].map(function (ix) { return FL[fs[ix]].face; });
+      else { T.firstIdx[idx] = firstIdxOf(fs); T.homeFirst[idx] = FL[fs[T.firstIdx[idx]]].face; }
+    });
+    return (TABLES[size] = T);
+  }
   /* Visszaad: {ok:true} vagy {ok:false, code:'count'|'piece'|'twist'|'flip'|'swap'} */
   function validate(s) {
     var cnt = [0, 0, 0, 0, 0, 0], i;
@@ -107,15 +129,13 @@
     for (i = 0; i < 6; i++) if (s[CENTER[i]] !== i) return { ok: false, code: 'count', counts: cnt };
     var bad = []; // a hibás darabok matricái (a 'piece' hibához)
     function build(posList, size) {
-      var homeIdx = {}, orient = [];
-      posList.forEach(function (p, idx) {
-        homeIdx[setKey(facelets(p).map(function (f) { return FL[f].face; }))] = idx;
-      });
+      var T = tablesFor(posList, size), homeIdx = T.homeIdx, orient = [];
       var used = {}, usedFs = {}, perm = [], failed = false;
       for (var a = 0; a < posList.length; a++) {
-        var fs = facelets(posList[a]);
+        var fs = T.fsList[a];
         var cols = fs.map(function (f) { return s[f]; });
-        var h = homeIdx[setKey(cols)];
+        var cm = 0; for (var qq = 0; qq < cols.length; qq++) cm |= 1 << cols[qq]; // színhalmaz bitmaszkja (ismétlődő szín kevesebb bitet ad: nem létező darab)
+        var h = homeIdx[cm];
         if (h === undefined || used[h]) {
           bad.push.apply(bad, fs); if (h !== undefined && usedFs[h]) bad.push.apply(bad, usedFs[h]); // ütközésnél mindkét példány
           failed = true; perm.push(0); orient.push(0); continue;
@@ -127,38 +147,22 @@
           var ud = -1;
           for (var q = 0; q < 3; q++) if (cols[q] === 0 || cols[q] === 3) ud = q;
           // fs lapsorrend szerinti; a ciklikus sorrendet a normálisok keresztszorzata adja
-          var order = cycOrder(posList[a], fs);
+          var order = T.cyc[a];
           var slotUD = -1;
           for (var q2 = 0; q2 < 3; q2++) { var fc = FL[fs[q2]].face; if (fc === 0 || fc === 3) slotUD = q2; }
           o = ((order.indexOf(ud) - order.indexOf(slotUD)) % 3 + 3) % 3;
           // a három szín ciklikus sorrendje egyezzen a hazai hely sorrendjével (tükrözött sarok nem létezik)
-          var homeFs3 = facelets(posList[h]);
-          var homeOrd = cycOrder(posList[h], homeFs3);
-          var homeCols = homeOrd.map(function (ix) { return FL[homeFs3[ix]].face; });
+          var homeCols = T.homeCols[h];
           var curCols = order.map(function (ix) { return cols[ix]; });
           var sh = curCols.indexOf(homeCols[0]);
           if (sh < 0 || curCols[(sh + 1) % 3] !== homeCols[1] || curCols[(sh + 2) % 3] !== homeCols[2]) { bad.push.apply(bad, fs); failed = true; orient.push(0); continue; }
         } else {
           // él: a hely "elsődleges" matricája (U/D lap, különben F/B lap) legyen a darab elsődleges színe
-          var firstOf = function (fl) {
-            var fi2 = fl.map(function (f) { return FL[f].face; });
-            var q3 = fi2.findIndex(function (f) { return f === 0 || f === 3; });
-            if (q3 < 0) q3 = fi2.findIndex(function (f) { return f === 2 || f === 5; });
-            return q3;
-          };
-          var homeFs = facelets(posList[h]);
-          var homeFirstColor = FL[homeFs[firstOf(homeFs)]].face;
-          o = (cols[firstOf(fs)] === homeFirstColor) ? 0 : 1;
+          o = (cols[T.firstIdx[a]] === T.homeFirst[h]) ? 0 : 1;
         }
         orient.push(o);
       }
       return failed ? null : { perm: perm, orient: orient };
-    }
-    function cycOrder(pos, fs) {
-      // fs indexei ciklikus sorrendbe: a, b, c úgy hogy (na x nb) . pos > 0
-      var n = fs.map(function (f) { return FL[f].normal; });
-      var c = cross(n[0], n[1]);
-      return dot(c, pos) > 0 ? [0, 1, 2] : [0, 2, 1];
     }
     var e = build(EDGE_POS, 2), c = build(CORNER_POS, 3);
     if (!e || !c) return { ok: false, code: 'piece', bad: bad };

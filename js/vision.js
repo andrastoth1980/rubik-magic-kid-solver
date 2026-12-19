@@ -220,6 +220,6 @@
     return { face: face, distinct: face ? nd : 0, near: near, dark: dark };
   }
 
-  var API = { centreMatches: centreMatches, frameDiff: frameDiff, frameDiffRobust: frameDiffRobust, medianOf: medianOf, looksLikeFace: looksLikeFace, classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
+  var API = { toLin: toLin, fromLin: fromLin, centreMatches: centreMatches, frameDiff: frameDiff, frameDiffRobust: frameDiffRobust, medianOf: medianOf, looksLikeFace: looksLikeFace, classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Vision = API;
 })(typeof window !== 'undefined' ? window : globalThis);

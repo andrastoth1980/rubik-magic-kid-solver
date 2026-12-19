@@ -6,7 +6,7 @@
   var S = {
     screen: 'home', lang: 'en',
     stream: null, scanIdx: 0, scanned: [], pending: null,
-    auto: true, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.72, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
+    auto: true, advOpen: false, free: true, freeFailed: false, freeToken: null, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.72, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
     state: null, paint: 0, view: null, solution: null, stepIdx: 0, token: null, playing: false
   };
   // beolvasási sorrend és a "felül lévő középső négyzet" lapja
@@ -80,7 +80,7 @@
       '<button class="btn big sec" id="bDemo">' + esc(T('btnDemo')) + '</button>' +
       '<p class="muted">🔒 ' + esc(T('privacy')) + '</p></div>' +
       '<div class="card"><details><summary>' + esc(T('helpTitle')) + '</summary><p>' + esc(T('helpBody')) + '</p></details></div>');
-    document.getElementById('bCam').onclick = function () { warmAudio(); S.scanIdx = 0; S.scanned = []; S.pending = null; S.rescan = null; go('scan'); };
+    document.getElementById('bCam').onclick = function () { warmAudio(); resetScan(); go('scan'); };
     document.getElementById('bMan').onclick = startManual;
     document.getElementById('bDemo').onclick = function () {
       var st = Cube.solved(), mv = Cube.ALL_MOVES;
@@ -112,36 +112,48 @@
   function scan() {
     stopPlay(); S.pending = null; // egy korábbi figyelmeztetés ne ragadjon be (pl. nyelvváltás után)
     var rescan = S.rescan != null, targetFace = S.rescan;
+    var free = S.free && !rescan; // szabad sorrend: a gép a középső színből ismeri fel az oldalt, a tájolást az érvényesség dönti el
     if (rescan) S.scanIdx = SCAN_ORDER.findIndex(function (o) { return o.f === targetFace; });
-    var cur = SCAN_ORDER[S.scanIdx];
+    else if (free) S.scanIdx = S.scanned.length;
+    var cur = free ? { f: null, top: null } : SCAN_ORDER[S.scanIdx];
     // vezetett forgatás: melyik mozdulattal jön elő a következő oldal (szabványos tartás: zöld elöl, sárga felül)
-    var moveKey = rescan || S.scanIdx === 0 ? '' : S.scanIdx <= 3 ? 'kidTurnLeft' : S.scanIdx === 4 ? 'kidTiltFwd' : 'kidTiltMore';
+    var moveKey = rescan || free || S.scanIdx === 0 ? '' : S.scanIdx <= 3 ? 'kidTurnLeft' : S.scanIdx === 4 ? 'kidTiltFwd' : 'kidTiltMore';
     var moveKind = S.scanIdx <= 3 ? 'left' : S.scanIdx === 4 ? 'tilt' : 'tilt2';
     var myToken = {}; S.scanToken = myToken;
     // hat pötty: kész = a közép színe + pipa, aktuális = nagyobb és lüktet, hátralévő = szürke
-    var dots = SCAN_ORDER.map(function (o, i) {
+    var dots = free ? [0, 1, 2, 3, 4, 5].map(function (i) {
+      var done = i < S.scanned.length, on = i === S.scanned.length, c = done ? S.scanned[i][4].map(Math.round).join(',') : '';
+      var light = done && Vision.rgb2lab(S.scanned[i][4])[0] > 70; // világos pöttyön sötét pipa
+      return '<b class="dot' + (done ? ' done' : on ? ' on' : '') + (light ? ' lt' : '') + '" aria-hidden="true"' + (done ? ' style="background:rgb(' + c + ')"' : '') + '>' + (done ? '✓' : '') + '</b>';
+    }).join('') : SCAN_ORDER.map(function (o, i) {
       var done = rescan ? i !== S.scanIdx : i < S.scanIdx, on = i === S.scanIdx;
       return '<b class="dot' + (done ? ' done' : on ? ' on' : '') + (o.f === 0 || o.f === 3 ? ' lt' : '') + '" aria-hidden="true"' + (done || on ? ' style="background:' + PAL[o.f] + '"' : '') + '>' + (done ? '✓' : '') + '</b>';
     }).join('');
-    var adultMove = S.scanIdx === 0 || rescan ? '' : '<p class="muted">' + esc(T(S.scanIdx <= 3 ? 'autoMoveY' : S.scanIdx === 4 ? 'autoMoveU' : 'autoMoveD')) + '</p>';
+    var adultMove = S.scanIdx === 0 || rescan || free ? '' : '<p class="muted">' + esc(T(S.scanIdx <= 3 ? 'autoMoveY' : S.scanIdx === 4 ? 'autoMoveU' : 'autoMoveD')) + '</p>';
     shell('<div class="card scan">' +
       '<div class="topbar"><button type="button" class="mode" id="bBack" aria-label="' + esc(T('btnBack')) + '">↩</button><div class="dots" role="img" aria-label="' + esc(rescan ? I18n.color(cur.f) : T('scanProgress', { n: S.scanIdx + 1 })) + '">' + dots + '</div></div>' +
-      '<p class="kidline">' + tc('kidCenterTop', { c: cur.f, t: cur.top }) + '</p>' +
+      '<p class="kidline">' + (free ? esc(T('freeHint')) : tc('kidCenterTop', { c: cur.f, t: cur.top })) + '</p>' +
       (moveKey ? '<div class="turnrow"><div id="miniCube"></div><p class="kidmove" id="moveHint">' + esc(T(moveKey)) + '</p></div>' : '') +
       '<div class="vid" id="vid"><video id="video" playsinline muted autoplay></video><div class="frame" id="frame"></div><div class="ring" id="ring"></div><div class="vstatus" id="vstatus" role="status" aria-live="polite"></div></div>' +
       '<div id="warn"></div><div id="camErr"></div>' +
       '<button type="button" class="btn big" id="bShot">' + esc(T('scanShot')) + '</button>' +
-      '<details class="adv"><summary>' + esc(T('kidSettings')) + '</summary>' +
+      '<details class="adv"' + (S.advOpen ? ' open' : '') + '><summary>' + esc(T('kidSettings')) + '</summary>' +
+      (rescan ? '' : '<label class="autoopt"><input type="checkbox" id="freeOrd"' + (S.free ? ' checked' : '') + '> ' + esc(T('freeOrder')) + '</label>') +
       '<label class="autoopt"><input type="checkbox" id="auto"' + (S.auto ? ' checked' : '') + '> ' + esc(T('autoShot')) + '</label>' +
       '<label class="autoopt"><input type="checkbox" id="mir"> ' + esc(T('mirrorView')) + '</label>' +
       '<label class="autoopt">' + esc(T('frameSize')) + ' <input type="range" id="fsz" min="30" max="95" value="' + Math.round(S.frame * 100) + '"></label>' +
       '<div class="row"><span class="muted">' + esc(T('scanSeen')) + '</span><div class="seen" id="seen"></div><span class="muted">' + esc(T('scanGuess')) + '</span><div class="seen" id="guess"></div></div>' +
       (S.debug ? '<small class="muted" id="autoDbg"></small>' : '') +
-      '<details class="adult"><summary>' + esc(T('kidAdult')) + '</summary><p>' + tc('scanShow', { c: cur.f, t: cur.top }) + '</p>' + adultMove + '<p class="muted">' + esc(T('scanAim')) + '</p></details>' +
+      '<details class="adult"><summary>' + esc(T('kidAdult')) + '</summary><p>' + (free ? esc(T('freeAdult')) : tc('scanShow', { c: cur.f, t: cur.top })) + '</p>' + adultMove + '<p class="muted">' + esc(T('scanAim')) + '</p></details>' +
       '</details></div>');
     if (moveKey) miniCube(document.getElementById('miniCube'), moveKind, myToken);
+    var fo = document.getElementById('freeOrd');
+    if (fo) fo.onchange = function (e) { S.free = e.target.checked; S.advOpen = true; try { localStorage.setItem('rubik-free', S.free ? '1' : '0'); } catch (_) { } resetScan(); go('scan', true); };
     document.getElementById('bBack').onclick = function () {
+      // fotó éppen elfogadás alatt (700 ms): először csak azt vonjuk vissza, az előző, már elfogadott oldalt nem töröljük
+      if (acceptTimer) { clearTimeout(acceptTimer); acceptTimer = null; captured = false; resetAuto(); showAuto('', ''); try { var pb = video.play(); if (pb && pb.catch) pb.catch(function () { }); } catch (x) { } return; }
       if (rescan) { S.rescan = null; S.pending = null; go('check'); }
+      else if (free) { if (S.scanned.length) { S.scanned.pop(); S.pending = null; go('scan', true); } else go('home'); }
       else if (S.scanIdx > 0) { S.scanIdx--; S.scanned.pop(); S.pending = null; go('scan', true); } else go('home');
     };
     var video = document.getElementById('video'), seen = document.getElementById('seen'), guessEl = document.getElementById('guess');
@@ -181,7 +193,12 @@
     var hist = [], mmHist = [], prev = null, mismatchN = 0, captured = false, warned = false, tick = 0;
     var acceptTimer = null;
     document.getElementById('auto').onchange = function (e) { S.auto = e.target.checked; if (acceptTimer) { clearTimeout(acceptTimer); acceptTimer = null; captured = false; try { var pp = video.play(); if (pp && pp.catch) pp.catch(function () { }); } catch (x) { } } resetAuto(); if (!S.pending) document.getElementById('warn').innerHTML = ''; showAuto('', ''); };
-    function showAuto(text, cls, html) { if (html) autoMsg.innerHTML = html; else autoMsg.textContent = text; frameEl.className = 'frame' + (cls ? ' ' + cls : ''); }
+    var lastMsg = null;
+    function showAuto(text, cls, html) { // csak változáskor írunk a DOM-ba (a képernyőolvasó ne kapjon 150 ms-onként ismétlést)
+      var key = (html || text) + '|' + (cls || '');
+      if (key === lastMsg) return; lastMsg = key;
+      if (html) autoMsg.innerHTML = html; else autoMsg.textContent = text; frameEl.className = 'frame' + (cls ? ' ' + cls : '');
+    }
     var dbgEl = document.getElementById('autoDbg') || { textContent: '' };
     function setRing(p) { ringEl.classList.toggle('on', p > 0); ringEl.style.setProperty('--p', p); }
     // elakadás: 3 mp után a nagy gomb lüktet és a felirata is szól; egyszínű oldalnál azonnal
@@ -200,7 +217,25 @@
     }
     // automatikus fotózás: ha a keretben a várt oldal van, és a kép egy ideig nyugodt, magától elkészül
     function resetAuto() { hist = []; mmHist = []; prev = null; mismatchN = 0; warned = false; }
+    // szabad sorrend: nincs várt oldal; új (még nem látott), nyugodt, többszínű kép elég
+    function seenFace(m) { return S.scanned.some(function (f) { return Free.sameFace(m, f); }); }
+    function autoStepFree(s) {
+      var L = Vision.looksLikeFace(s);
+      var dPrev = prev ? Vision.frameDiffRobust(prev, s) : 99, dFirst = hist.length ? Vision.frameDiffRobust(hist[0], s) : 0;
+      var calm = !!prev && dPrev < 18 && dFirst < 30;
+      prev = s; setRing(0);
+      dbgEl.textContent = 'Δ ' + Math.round(dPrev) + ' · ' + L.near + '/9 · ' + hist.length + '/5 · ' + S.scanned.length + '/6';
+      if (!L.face) { hist = []; showAuto(T('kidPut'), ''); return; }
+      if (seenFace(s)) { hist = []; showAuto(T('freeSeen'), ''); return; } // ezt az oldalt már beolvastuk
+      if (L.distinct < 2) { hist = []; showAuto(T('autoUniform'), ''); pulseBtn(); return; }
+      if (calm) { hist.push(s); if (hist.length > 8) hist.shift(); } else hist = [s];
+      if (hist.length < 5) { showAuto(T('kidHold'), calm ? 'holding' : ''); setRing(calm ? hist.length / 5 : 0); return; }
+      var med = Vision.medianOf(hist), chk = Vision.looksLikeFace(med);
+      if (!chk.face || chk.distinct < 2 || seenFace(med)) { hist = []; return; }
+      commit(med);
+    }
     function autoStep(s) {
+      if (free) return autoStepFree(s);
       var L = Vision.looksLikeFace(s), cm = L.face ? Vision.centreMatches(s[4], cur.f, remaining()) : { ok: false, guess: -1 }, guess = cm.guess, centreOk = L.face && cm.ok;
       // nyugodt = a szomszédos kép és az ablak első képe is alig tér el (egy-egy kiugró cellát, pl. kézremegést, eltűr)
       var first = hist.length ? hist[0] : (mmHist.length ? mmHist[0] : null);
@@ -303,7 +338,8 @@
         if (!shots.length) { captured = false; camFail(); return; }
         var med = [];
         for (var i = 0; i < 9; i++) { var ch = []; for (var c = 0; c < 3; c++) { var v = shots.map(function (x) { return x[i][c]; }).sort(function (a, b) { return a - b; }); ch.push(v[v.length >> 1]); } med.push(ch); }
-        if (dupCentre(med[4])) showWarn('scanDup', med, true);
+        if (free) { if (seenFace(med)) showWarn('scanDup', med, true); else commit(med); }
+        else if (dupCentre(med[4])) showWarn('scanDup', med, true);
         else if (!Vision.centreMatches(med[4], cur.f, remaining()).ok) showWarn('scanWarn', med, false);
         else commit(med);
       })();
@@ -334,6 +370,11 @@
         S.rescan = null; reclassify(keep);
         stopCamera(); return go('check');
       }
+      if (free) {
+        S.scanned.push(med);
+        if (S.scanned.length < 6) return go('scan', true);
+        stopCamera(); return finishFree();
+      }
       S.scanned[S.scanIdx] = med; S.scanIdx++;
       if (S.scanIdx < 6) return go('scan', true);
       var samples = [];
@@ -342,6 +383,36 @@
       stopCamera(); go('check');
     }
   }
+
+  /* ---------- szabad sorrendű beolvasás feldolgozása ---------- */
+  function renderFreeFail() {
+    shell('<div class="card"><h2>' + esc(T('freeFailTitle')) + '</h2><p>' + esc(T('freeFailText')) + '</p>' +
+      '<button type="button" class="btn big" id="bGuided">' + esc(T('freeGuided')) + '</button>' +
+      '<p><button type="button" class="mode" id="bFreeAgain">' + esc(T('freeAgain')) + '</button> <button type="button" class="mode" id="bFreeManual">' + esc(T('btnManual')) + '</button></p></div>');
+    var fg = document.getElementById('bGuided'); if (fg) fg.focus();
+    document.getElementById('bGuided').onclick = function () { S.free = false; try { localStorage.setItem('rubik-free', '0'); } catch (_) { } resetScan(); go('scan'); };
+    document.getElementById('bFreeAgain').onclick = function () { resetScan(); go('scan'); };
+    document.getElementById('bFreeManual').onclick = startManual;
+  }
+  function finishFree() {
+    stopCamera(); S.scanToken = null; S.screen = 'free';
+    if (S.freeFailed) return renderFreeFail(); // nyelvváltás a hibaképernyőn: csak újrarajzolunk, nem számolunk újra
+    var token = S.freeToken = {}, faces = S.scanned.slice();
+    shell('<div class="card"><h2 role="status">' + esc(T('freeWorking')) + '</h2></div>');
+    setTimeout(function () { // előbb kirajzoljuk az üzenetet, utána jön a (szinkron) 4096 tájolás átvizsgálása
+      if (S.freeToken !== token || S.screen !== 'free') return; // közben elnavigáltak / újraindították
+      var r; try { r = Free.solveFaces(faces); } catch (e) { r = { ok: false, reason: 'internal' }; }
+      if (S.freeToken !== token) return;
+      if (r.ok) {
+        S.samples = r.samples; S.state = r.state; S.margin = r.margin; S.edited = {}; S.undo = []; S.sug = null; S.mode = 'paint'; S.swapFirst = null;
+        S.advanced = false; S.asks = 0; S.lastAskFace = null; S.scanned = []; S.freeFailed = false;
+        return go('check');
+      }
+      S.freeFailed = true; renderFreeFail();
+    }, 60);
+  }
+  // közös nullázás: új beolvasás indulásakor semmi nem maradhat a régiből
+  function resetScan() { S.scanIdx = 0; S.scanned = []; S.pending = null; S.rescan = null; S.freeFailed = false; S.freeToken = null; }
 
   /* ---------- eredmény: gyerekbarát nézet (Kezdjük / javítási javaslat / egyenkénti kérdés) ---------- */
   function snapState() { S.undo.push({ state: S.state.slice(), edited: Object.assign({}, S.edited), samples: S.samples, margin: S.margin }); if (S.undo.length > 100) S.undo.shift(); }
@@ -529,7 +600,7 @@
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'cube-scan.json';
       document.body.appendChild(a); a.click(); a.remove();
     };
-    document.getElementById('bRe').onclick = function () { S.scanIdx = 0; S.scanned = []; S.pending = null; S.rescan = null; go('scan'); };
+    document.getElementById('bRe').onclick = function () { resetScan(); go('scan'); };
     document.getElementById('bGo').onclick = startGuide;
   }
 
@@ -679,11 +750,12 @@
   }
 
   function go(screen, keepScroll) {
-    stopPlay(); clearTimeout(S.sugTimer); S.screen = screen; S.scanToken = null; // a scan() új tokent állít; más képernyőn a régi időzítők elhalnak
-    ({ home: home, scan: scan, check: check, guide: guide })[screen]();
+    stopPlay(); clearTimeout(S.sugTimer); if (screen !== 'free') S.freeToken = null; S.screen = screen; S.scanToken = null; // a scan() új tokent állít; más képernyőn a régi időzítők elhalnak
+    ({ home: home, scan: scan, check: check, guide: guide, free: finishFree })[screen]();
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
+  try { if (localStorage.getItem('rubik-free') === '0') S.free = false; } catch (e) { }
   try { var mv = localStorage.getItem('rubik-mirror'); if (mv === '1' || mv === '0') S.mirror = mv === '1'; } catch (e) { }
   try { var fz = parseFloat(localStorage.getItem('rubik-frame')); if (fz >= 0.3 && fz <= 0.95) S.frame = fz; } catch (e) { }
   try { var sp = localStorage.getItem('rubik-speed'); if (sp === 'slow' || sp === 'fast' || sp === 'normal') S.speed = sp; } catch (e) { }
