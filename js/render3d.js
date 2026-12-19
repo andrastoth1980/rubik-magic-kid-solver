@@ -50,6 +50,15 @@
     });
     var end = function () { drag = null; };
     this.scene.addEventListener('pointerup', end); this.scene.addEventListener('pointercancel', end);
+    // billentyűzettel is forgatható (nyilak), Home: alapnézet
+    this.scene.tabIndex = 0; this.scene.setAttribute('role', 'img');
+    this.scene.addEventListener('keydown', function (e) {
+      var k = e.key, d = 10;
+      if (k === 'ArrowLeft') self.ry -= d; else if (k === 'ArrowRight') self.ry += d;
+      else if (k === 'ArrowUp') self.rx = Math.min(80, self.rx + d); else if (k === 'ArrowDown') self.rx = Math.max(-80, self.rx - d);
+      else if (k === 'Home') { self.rx = -28; self.ry = -38; } else return;
+      e.preventDefault(); self.applyView();
+    });
   }
   CubeView.prototype.applyView = function () { this.cube.style.transform = 'rotateX(' + this.rx + 'deg) rotateY(' + this.ry + 'deg)'; };
   CubeView.prototype.cubieTransform = function (c, extra) {
@@ -80,7 +89,15 @@
     var axis = 'XYZ'[k];
     var dur = (ms || 450) * (Math.abs(turns) === 2 ? 1.5 : 1);
     var layer = this.cubies.filter(function (c) { return c.pos[k] === sg; });
+    if (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches) dur = 60; // csökkentett mozgás: gyakorlatilag azonnali
     return new Promise(function (resolve) {
+      // a kezdő és a cél átalakítás szerkezete azonos (rotate + translate), különben a böngésző mátrixot interpolál,
+      // és a kiskockák körív helyett húron mozognak (félúton a tengelytől mért távolság ~29%-kal kisebb)
+      layer.forEach(function (c) {
+        c.el.style.transition = 'none';
+        c.el.style.transform = self.cubieTransform(c, 'rotate' + axis + '(0deg)');
+      });
+      void self.cube.offsetWidth; // a kezdőállapot érvényesítése
       layer.forEach(function (c) {
         c.el.style.transition = 'transform ' + dur + 'ms ease-in-out';
         c.el.style.transform = self.cubieTransform(c, 'rotate' + axis + '(' + theta + 'deg)');
@@ -90,6 +107,16 @@
         self.setState(Cube.applyMove(self.state, m));
         resolve(true);
       }, dur + 30);
+    });
+  };
+  /* kiemeli azt a réteget, amelyik a következő mozdulatnál fordul (m === null: kiemelés törlése) */
+  CubeView.prototype.highlight = function (m) {
+    this.cubies.forEach(function (c) { Object.keys(c.faces).forEach(function (f) { c.faces[f].el.classList.remove('cv-hl'); }); });
+    if (!m) return;
+    var n = Cube.NORMAL[m[0]], k = n[0] ? 0 : n[1] ? 1 : 2, sg = n[k];
+    this.cubies.forEach(function (c) {
+      if (c.pos[k] !== sg) return;
+      Object.keys(c.faces).forEach(function (f) { c.faces[f].el.classList.add('cv-hl'); });
     });
   };
   /* több lépés egymás után; onStep(i) minden lépés előtt; cancelToken: {stop:false} */

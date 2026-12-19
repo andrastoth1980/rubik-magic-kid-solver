@@ -6,7 +6,7 @@
   var S = {
     screen: 'home', lang: 'en',
     stream: null, scanIdx: 0, scanned: [], pending: null,
-    auto: true, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
+    auto: true, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
     state: null, paint: 0, view: null, solution: null, stepIdx: 0, token: null, playing: false
   };
   // beolvasási sorrend és a "felül lévő középső négyzet" lapja
@@ -58,6 +58,7 @@
       S.lang = e.target.value; I18n.setLang(S.lang);
       try { localStorage.setItem('rubik-lang', S.lang); } catch (_) { }
       go(S.screen, true);
+      var ls = document.getElementById('lang'); if (ls) ls.focus();
     });
   }
 
@@ -132,7 +133,8 @@
     video.addEventListener('resize', layoutFrame); // pl. mobil elforgatásakor a keret követi a képet
     var frameEl = document.getElementById('frame'), autoMsg = document.getElementById('autoMsg');
     var hist = [], mmHist = [], prev = null, mismatchN = 0, captured = false, warned = false, tick = 0;
-    document.getElementById('auto').onchange = function (e) { S.auto = e.target.checked; resetAuto(); if (!S.pending) document.getElementById('warn').innerHTML = ''; showAuto('', ''); };
+    var acceptTimer = null;
+    document.getElementById('auto').onchange = function (e) { S.auto = e.target.checked; if (acceptTimer) { clearTimeout(acceptTimer); acceptTimer = null; captured = false; } resetAuto(); if (!S.pending) document.getElementById('warn').innerHTML = ''; showAuto('', ''); };
     function showAuto(text, cls) { autoMsg.textContent = text; frameEl.className = 'frame' + (cls ? ' ' + cls : ''); }
     function beep() {
       try {
@@ -156,7 +158,7 @@
         if (calm) { mismatchN++; mmHist.push(s); if (mmHist.length > 8) mmHist.shift(); }
         else { mismatchN = 0; mmHist = [s]; warned = false; if (!S.pending) document.getElementById('warn').innerHTML = ''; }
         // sokáig nyugodt, de a közép színe nem a várt: ha nem az előző oldal van még a keretben, a felhasználó döntsön
-        if (mismatchN >= 26 && !warned && !S.pending) {
+        if (mismatchN >= 26 && !warned && !S.pending && L.distinct >= 2) {
           var m2 = Vision.medianOf(mmHist);
           if (!dupCentre(m2[4])) { warned = true; showWarn('scanWarn', m2, false); }
         }
@@ -176,7 +178,7 @@
         return;
       }
       captured = true; document.getElementById('warn').innerHTML = ''; showAuto(T('autoOk'), 'ok'); beep();
-      setTimeout(function () { if (S.scanToken === myToken) accept(med); }, 450);
+      acceptTimer = setTimeout(function () { acceptTimer = null; if (S.scanToken === myToken) accept(med); }, 450);
     }
     var timer = setInterval(function () {
       if (S.screen !== 'scan' || S.scanToken !== myToken) { clearInterval(timer); return; }
@@ -187,8 +189,19 @@
       }
       if (S.auto && !captured && !S.pending) autoStep(s);
     }, 150);
+    // a kamera megszakadása minden beolvasó képernyőn látszik (nem csak az első stream-nél)
+    function watchStream(st) {
+      var tr = st.getVideoTracks()[0];
+      if (tr) tr.addEventListener('ended', function () {
+        if (S.stream === st) S.stream = null;
+        var e = document.getElementById('camErr'); if (S.scanToken === myToken && e) e.textContent = T('camFail');
+      });
+    }
     function startStream() {
-      if (S.stream) { video.srcObject = S.stream; return; }
+      if (S.stream) {
+        if (S.stream.getVideoTracks().every(function (t) { return t.readyState === 'ended'; })) { S.stream = null; document.getElementById('camErr').textContent = T('camFail'); return; }
+        video.srcObject = S.stream; watchStream(S.stream); return;
+      }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { document.getElementById('camErr').textContent = T('camFail'); return; }
       navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false })
         .then(function (st) {
@@ -196,8 +209,7 @@
           if (S.scanToken !== myToken) { if (S.stream !== st) st.getTracks().forEach(function (t) { t.stop(); }); return; }
           S.stream = st; video.srcObject = st;
           var pr = video.play && video.play(); if (pr && pr.catch) pr.catch(function () { });
-          var tr = st.getVideoTracks()[0];
-          if (tr) tr.addEventListener('ended', function () { var e = document.getElementById('camErr'); if (S.scanToken === myToken && e) e.textContent = T('camFail'); });
+          watchStream(st);
         })
         .catch(function () { var e = document.getElementById('camErr'); if (S.scanToken === myToken && e) e.textContent = T('camFail'); });
     }
@@ -352,7 +364,7 @@
   function startGuide() {
     var r = Solver.solve(S.state);
     if (!r.ok) { S.solution = null; go('check'); setTimeout(function () { var e = document.getElementById('verr'); if (e) e.textContent = T('err_' + (r.code === 'solver' ? 'solver' : r.code)); }, 0); return; }
-    S.solution = r; S.stepIdx = 0;
+    S.solution = r; S.stepIdx = 0; S.guidePos = 0;
     S.states = [S.state.slice()];
     r.steps.forEach(function (st) { S.states.push(Cube.applyAlg(S.states[S.states.length - 1], st.moves)); });
     go('guide');
@@ -397,42 +409,100 @@
       S.view = new Render3D.CubeView(document.getElementById('cube')); S.view.setState(S.states[n]);
       document.getElementById('bAgain').onclick = function () { go('home'); }; return;
     }
-    var st = sol.steps[S.stepIdx];
+    var st = sol.steps[S.stepIdx], N = st.moves.length;
     var items = st.items.map(function (it) {
       var title = T('it_' + it.kind) + (it.repeat > 1 ? ' (' + T('repeatN', { n: it.repeat }) + ')' : '');
       var mv = it.moves.map(function (m) { return '<div class="mv" data-m><code>' + esc(m) + '</code><span>' + esc(I18n.moveText(m)) + '</span></div>'; }).join('');
-      return '<div class="item"><h4>' + esc(title) + '</h4>' + mv + '</div>';
+      return '<div class="item"><h4>' + esc(title) + '<span class="rep"></span></h4>' + mv + '</div>';
+    }).join('');
+    var speeds = [['slow', 'speedSlow'], ['normal', 'speedNormal'], ['fast', 'speedFast']].map(function (p) {
+      return '<button type="button" class="mode" data-speed="' + p[0] + '" aria-pressed="false">' + esc(T(p[1])) + '</button>';
     }).join('');
     shell(head + '<div class="card"><div id="cube"></div>' +
       '<div class="prog"><i style="width:' + Math.round(S.stepIdx / n * 100) + '%"></i></div>' +
       '<div class="muted">' + esc(T('stepOf', { n: S.stepIdx + 1, m: n })) + '</div>' +
       '<div class="stage">' + stageTitle(st) + '</div><p>' + stageText(st) + '</p>' +
-      '<div class="row"><button class="btn" id="bPlay">' + esc(T('btnPlay')) + '</button><button class="btn sec" id="bReset">' + esc(T('btnReplay')) + '</button></div>' +
+      '<div class="mvcount" id="mvCount" role="status" aria-live="polite"></div>' +
+      '<div class="player"><button type="button" class="btn sec" id="bMvBack">' + esc(T('mvBack')) + '</button>' +
+      '<button type="button" class="btn" id="bPlay">' + esc(T('btnPlay')) + '</button>' +
+      '<button type="button" class="btn sec" id="bMvFwd">' + esc(T('mvFwd')) + '</button>' +
+      '<button type="button" class="btn sec" id="bReset">' + esc(T('btnReplay')) + '</button></div>' +
+      '<div class="speed"><span class="muted">' + esc(T('speedLabel')) + '</span>' + speeds + '</div>' +
+      '<div id="stepCheck"></div>' +
       items +
-      '<div class="row between" style="margin-top:12px"><button class="btn sec" id="bPrev"' + (S.stepIdx === 0 ? ' disabled' : '') + '>' + esc(T('btnPrev')) + '</button><button class="btn" id="bNext">' + esc(T('btnNext')) + '</button></div></div>' +
+      '<div class="row between" style="margin-top:12px"><button class="btn sec" id="bPrev">' + esc(T('btnPrev')) + '</button><button class="btn" id="bNext">' + esc(T('btnNext')) + '</button></div></div>' +
       '<div class="card"><details><summary>' + esc(T('helpTitle')) + '</summary><p>' + esc(T('helpBody')) + '</p></details></div>');
     S.view = new Render3D.CubeView(document.getElementById('cube'));
-    S.view.setState(S.states[S.stepIdx]);
-    var rows = [].slice.call(document.querySelectorAll('[data-m]'));
-    function resetView() { stopPlay(); S.view.setState(S.states[S.stepIdx]); rows.forEach(function (r) { r.classList.remove('active'); }); }
+    var rows = [].slice.call(document.querySelectorAll('[data-m]')), reps = [].slice.call(document.querySelectorAll('.rep'));
     // az item-sorok a repeat miatt kevesebbek, mint a mozdulatok: az aktív sort az ismétlésen belüli indexszel jelöljük
-    var perItem = []; st.items.forEach(function (it) { for (var k = 0; k < it.repeat; k++) it.moves.forEach(function (m, j) { perItem.push({ it: it, j: j }); }); });
+    var perItem = []; st.items.forEach(function (it, ii) { for (var k = 0; k < it.repeat; k++) it.moves.forEach(function (m, j) { perItem.push({ ii: ii, it: it, j: j, k: k }); }); });
     var rowBase = []; var acc = 0; st.items.forEach(function (it) { rowBase.push(acc); acc += it.moves.length; });
-    function rowOf(i) { var p = perItem[i]; return rows[rowBase[st.items.indexOf(p.it)] + p.j]; }
-    function play() {
-      resetView(); S.token = { stop: false }; S.playing = true;
-      var tok = S.token;
-      S.view.play(st.moves, function (i) { rows.forEach(function (r) { r.classList.remove('active'); }); var r = rowOf(i); if (r) r.classList.add('active'); }, tok, 520)
-        .then(function (done) {
-          if (S.token !== tok) return; // közben újraindították vagy leállították
-          if (done) rows.forEach(function (r) { r.classList.remove('active'); });
-          S.playing = false;
-        });
+    function rowOf(i) { var p = perItem[i]; return p ? rows[rowBase[p.ii] + p.j] : null; }
+    var view = S.view; // ehhez a nézethez kötött lejátszó: egy újrarajzolás után a régi időzítők nem nyúlhatnak az újhoz
+    function alive() { return S.screen === 'guide' && S.view === view; }
+    var pos = Math.min(S.guidePos || 0, N), busy = false, playing = false, runId = 0, activeMove = null, activeIdx = null, nextTimer = null;
+    function msPerMove() { return S.speed === 'slow' ? 1100 : S.speed === 'fast' ? 260 : 520; }
+    function stateAt(p) { return Cube.applyAlg(S.states[S.stepIdx], st.moves.slice(0, p)); }
+    function tok() { if (!S.token) S.token = { stop: false }; return S.token; }
+    function setDisabled(el, off) { el.setAttribute('aria-disabled', off ? 'true' : 'false'); } // nem `disabled`: a fókusz ne vesszen el
+    function refresh() {
+      S.guidePos = pos;
+      // animáció közben az éppen mozgó lépést jelöljük (visszalépésnél az inverz mozdulatot), különben a következőt
+      var idx = busy ? activeIdx : pos, mvNow = busy ? activeMove : (pos < N ? st.moves[pos] : null);
+      rows.forEach(function (r) { r.classList.remove('active'); r.removeAttribute('aria-current'); });
+      reps.forEach(function (r) { r.textContent = ''; });
+      var cur = idx !== null && idx < N ? perItem[idx] : null, r = idx !== null ? rowOf(idx) : null;
+      if (r) { r.classList.add('active'); r.setAttribute('aria-current', 'step'); }
+      if (cur && cur.it.repeat > 1) reps[cur.ii].textContent = '(' + (cur.k + 1) + '/' + cur.it.repeat + ')';
+      view.highlight(mvNow);
+      document.getElementById('mvCount').textContent = T('moveOf', { i: Math.min((idx === null ? pos : idx) + 1, N), n: N });
+      document.getElementById('stepCheck').innerHTML = (pos >= N && !busy) ? '<div class="stepcheck">' + esc(T('stepCheck')) + '</div>' : '';
+      setDisabled(document.getElementById('bMvBack'), busy || pos <= 0);
+      setDisabled(document.getElementById('bMvFwd'), busy || pos >= N);
+      setDisabled(document.getElementById('bPlay'), busy && !playing); // szünet közben a folyamatban lévő mozdulat végéig nem indítható újra
+      setDisabled(document.getElementById('bPrev'), busy || S.stepIdx === 0);
+      setDisabled(document.getElementById('bNext'), busy);
+      document.getElementById('bPlay').textContent = playing ? T('btnPause') : T('btnPlay');
+      document.querySelectorAll('[data-speed]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-speed') === S.speed); b.setAttribute('aria-pressed', b.getAttribute('data-speed') === S.speed ? 'true' : 'false'); });
     }
-    document.getElementById('bPlay').onclick = play;
-    document.getElementById('bReset').onclick = function () { resetView(); play(); };
-    document.getElementById('bPrev').onclick = function () { stopPlay(); S.stepIdx--; guide(); };
-    document.getElementById('bNext').onclick = function () { stopPlay(); S.stepIdx++; guide(); };
+    view.setState(stateAt(pos)); refresh();
+    // egy mozdulat animálása előre (dir=1) vagy vissza (dir=-1); a Promise true-val oldódik, ha lefutott
+    function doMove(dir) {
+      if (!alive() || busy || (dir > 0 && pos >= N) || (dir < 0 && pos <= 0)) return Promise.resolve(false);
+      var m = dir > 0 ? st.moves[pos] : Cube.invertMove(st.moves[pos - 1]);
+      busy = true; activeMove = m; activeIdx = dir > 0 ? pos : pos - 1; refresh();
+      return view.move(m, msPerMove(), tok()).then(function (ok) {
+        if (!ok || !alive()) return false; // a képernyőt elhagyták / újrakezdték: a nézet már másé
+        busy = false; activeMove = activeIdx = null; pos += dir; refresh(); return true;
+      });
+    }
+    function pause() { playing = false; runId++; clearTimeout(nextTimer); refresh(); } // a folyamatban lévő mozdulat még befejeződik
+    function play() {
+      if (!alive() || busy) return;
+      if (pos >= N) { view.setState(stateAt(0)); pos = 0; }
+      playing = true; var my = ++runId; refresh();
+      (function next() {
+        if (!alive() || !playing || my !== runId) return;
+        if (pos >= N) { playing = false; refresh(); return; }
+        doMove(1).then(function (ok) { if (ok && alive() && my === runId) nextTimer = setTimeout(next, 80); });
+      })();
+    }
+    function resetView() { stopPlay(); clearTimeout(nextTimer); playing = false; busy = false; activeMove = activeIdx = null; runId++; pos = 0; view.setState(stateAt(0)); refresh(); }
+    function goStep(delta) {
+      if (busy) return;
+      // be nem fejezett lépésnél a Tovább előbb a lépés végállapotát mutatja (ezt kell a kockádon látnod), csak utána lép tovább
+      if (delta > 0 && pos < N) { pause(); stopPlay(); view.setState(stateAt(N)); pos = N; refresh(); return; }
+      stopPlay(); clearTimeout(nextTimer); S.guidePos = 0; S.focusStage = true; S.stepIdx += delta; guide();
+    }
+    var elOf = function (id) { return document.getElementById(id); };
+    elOf('bPlay').onclick = function () { if (elOf('bPlay').getAttribute('aria-disabled') === 'true') return; if (playing) pause(); else play(); };
+    elOf('bMvFwd').onclick = function () { if (playing) pause(); doMove(1); };
+    elOf('bMvBack').onclick = function () { if (playing) pause(); doMove(-1); };
+    elOf('bReset').onclick = function () { resetView(); play(); };
+    document.querySelectorAll('[data-speed]').forEach(function (b) { b.onclick = function () { S.speed = b.getAttribute('data-speed'); try { localStorage.setItem('rubik-speed', S.speed); } catch (_) { } refresh(); }; });
+    elOf('bPrev').onclick = function () { goStep(-1); };
+    elOf('bNext').onclick = function () { goStep(1); };
+    if (S.focusStage) { S.focusStage = false; var sg = document.querySelector('.stage'); if (sg) { sg.setAttribute('tabindex', '-1'); sg.focus(); } window.scrollTo(0, 0); }
   }
 
   function go(screen, keepScroll) {
@@ -441,6 +511,7 @@
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
+  try { var sp = localStorage.getItem('rubik-speed'); if (sp === 'slow' || sp === 'fast' || sp === 'normal') S.speed = sp; } catch (e) { }
   S.lang = detectLang(); I18n.setLang(S.lang);
   window.__app = { S: S, go: go }; // hibakereséshez
   go('home');

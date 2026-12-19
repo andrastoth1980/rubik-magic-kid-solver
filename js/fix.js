@@ -53,10 +53,11 @@
         for (var i2 = 0; i2 < 54; i2++) if (best.state[i2] !== state[i2]) changed.push(i2);
         return { kind: 'rot', state: best.state, changed: changed, faces: best.n, mirror: mirror, perm: perm };
       }
-      if (best && ambiguous) return null; // tükrözés nélkül kétértelmű: ne találgassunk
+      if (best && ambiguous) return AMBIGUOUS; // kétértelmű tájolás: ne találgassunk matricacserével sem
     }
     return null;
   }
+  var AMBIGUOUS = { kind: 'ambiguous' };
 
   function counts(state) { var c = [0, 0, 0, 0, 0, 0]; state.forEach(function (v) { if (v >= 0 && v <= 5) c[v]++; }); return c; }
 
@@ -114,7 +115,9 @@
     if (Cube.validate(state).ok) return null;
     var c = counts(state), okCounts = c.every(function (x) { return x === 9; });
     if (!okCounts) return null;
-    return findOrientation(state) || findSwap(state, margin || state.map(function () { return 10; }));
+    var o = findOrientation(state);
+    if (o === AMBIGUOUS) return null;
+    return o || findSwap(state, margin || state.map(function () { return 10; }));
   }
 
   var API = { suggest: suggest, findOrientation: findOrientation, findSwap: findSwap, ROT: ROT, MIR: MIR };
