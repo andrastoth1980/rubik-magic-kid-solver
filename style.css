@@ -79,6 +79,7 @@ details summary { cursor: pointer; font-weight: 600; }
 .vid .frame.ok { border-color: #16a34a; box-shadow: 0 0 0 9999px rgba(22,163,74,.25); }
 
 button.sw { padding: 0; font: inherit; }
+.vid video.mirror { transform: scaleX(-1); }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #111; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; }
 @media (prefers-reduced-motion: reduce) {
   .net-st.bad, .net-st.hint { animation: none; }

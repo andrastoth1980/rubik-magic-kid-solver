@@ -6,7 +6,7 @@
   var S = {
     screen: 'home', lang: 'en',
     stream: null, scanIdx: 0, scanned: [], pending: null,
-    auto: true, frame: 0.5, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
+    auto: true, mirror: null, frame: 0.5, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
     state: null, paint: 0, view: null, solution: null, stepIdx: 0, token: null, playing: false
   };
   // beolvasási sorrend és a "felül lévő középső négyzet" lapja
@@ -101,6 +101,7 @@
       '<p class="muted" id="aim">' + esc(T('scanAim')) + '</p>' +
       '<div class="row"><span class="muted">' + esc(T('scanSeen')) + '</span><div class="seen" id="seen"></div><span class="muted">' + esc(T('scanGuess')) + '</span><div class="seen" id="guess"></div></div>' +
       '<label class="autoopt"><input type="checkbox" id="auto"' + (S.auto ? ' checked' : '') + '> ' + esc(T('autoShot')) + '</label>' +
+      '<label class="autoopt"><input type="checkbox" id="mir"> ' + esc(T('mirrorView')) + '</label>' +
       '<label class="autoopt">' + esc(T('frameSize')) + ' <input type="range" id="fsz" min="30" max="85" value="' + Math.round(S.frame * 100) + '"></label>' +
       '<p class="automsg" id="autoMsg" role="status" aria-live="polite"></p><small class="muted" id="autoDbg"></small>' +
       '<div id="warn"></div><p class="err" id="camErr"></p>' +
@@ -132,6 +133,12 @@
     }
     video.addEventListener('loadedmetadata', layoutFrame);
     video.addEventListener('resize', layoutFrame); // pl. mobil elforgatásakor a keret követi a képet
+    // tükrözött megjelenítés (laptop-kamerán a kép így mozog természetesen); a mintavétel a nyers képen marad, a rácsok a képernyővel egyeznek
+    function mirrored() { return S.mirror === null ? true : S.mirror; }
+    function applyMirror() { video.classList.toggle('mirror', mirrored()); document.getElementById('mir').checked = mirrored(); }
+    function disp(arr) { if (!mirrored()) return arr; var o = []; for (var r = 0; r < 3; r++) for (var c = 2; c >= 0; c--) o.push(arr[r * 3 + c]); return o; }
+    document.getElementById('mir').onchange = function (e) { S.mirror = e.target.checked; try { localStorage.setItem('rubik-mirror', S.mirror ? '1' : '0'); } catch (_) { } applyMirror(); };
+    applyMirror();
     var frameEl = document.getElementById('frame'), autoMsg = document.getElementById('autoMsg');
     var hist = [], mmHist = [], prev = null, mismatchN = 0, captured = false, warned = false, tick = 0;
     var acceptTimer = null;
@@ -191,14 +198,15 @@
       if (S.screen !== 'scan' || S.scanToken !== myToken) { clearInterval(timer); return; }
       var s = grab(); if (!s) return;
       if ((tick++ & 1) === 0) {
-        seen.innerHTML = s.map(function (c) { return '<i style="background:rgb(' + c.map(Math.round).join(',') + ')"></i>'; }).join('');
-        guessEl.innerHTML = s.map(function (c) { return '<i style="background:' + PAL[Vision.nominalGuess(c)] + '"></i>'; }).join('');
+        seen.innerHTML = disp(s).map(function (c) { return '<i style="background:rgb(' + c.map(Math.round).join(',') + ')"></i>'; }).join('');
+        guessEl.innerHTML = disp(s).map(function (c) { return '<i style="background:' + PAL[Vision.nominalGuess(c)] + '"></i>'; }).join('');
       }
       if (S.auto && !captured && !S.pending) autoStep(s);
     }, 150);
     // a kamera megszakadása minden beolvasó képernyőn látszik (nem csak az első stream-nél)
     function watchStream(st) {
       var tr = st.getVideoTracks()[0];
+      try { var savedM = localStorage.getItem('rubik-mirror'); if (savedM !== '1' && savedM !== '0') { S.mirror = !(tr && tr.getSettings && tr.getSettings().facingMode === 'environment'); applyMirror(); } } catch (e) { }
       if (tr) tr.addEventListener('ended', function () {
         if (S.stream === st) S.stream = null;
         var e = document.getElementById('camErr'); if (S.scanToken === myToken && e) e.textContent = T('camFail');
@@ -517,6 +525,7 @@
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
+  try { var mv = localStorage.getItem('rubik-mirror'); if (mv === '1' || mv === '0') S.mirror = mv === '1'; } catch (e) { }
   try { var fz = parseFloat(localStorage.getItem('rubik-frame')); if (fz >= 0.3 && fz <= 0.85) S.frame = fz; } catch (e) { }
   try { var sp = localStorage.getItem('rubik-speed'); if (sp === 'slow' || sp === 'fast' || sp === 'normal') S.speed = sp; } catch (e) { }
   S.lang = detectLang(); I18n.setLang(S.lang);
