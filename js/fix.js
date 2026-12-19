@@ -62,7 +62,7 @@
   function counts(state) { var c = [0, 0, 0, 0, 0, 0]; state.forEach(function (v) { if (v >= 0 && v <= 5) c[v]++; }); return c; }
 
   /* Matricacsere a bizonytalan (kis margójú) matricák között. margin[i] kicsi = bizonytalan; 99 = biztos. */
-  function findSwap(state, margin, K) {
+  function findSwap(state, margin, K, pairsOnly) {
     var c = counts(state);
     for (var q = 0; q < 6; q++) if (c[q] !== 9) return null; // a cserék megtartják a darabszámot
     var ids = [];
@@ -83,6 +83,7 @@
       pairs.push([ids[a], ids[b]]);
       consider(t, [ids[a], ids[b]]);
     }
+    if (pairsOnly) return hits.length ? { kind: 'swap', changed: hits[0].changed } : null;
     if (!hits.length) { // 3-as körcsere
       for (a = 0; a < n; a++) for (b = a + 1; b < n; b++) for (d = b + 1; d < n; d++) {
         var x = ids[a], y = ids[b], z = ids[d];
@@ -115,9 +116,12 @@
     if (Cube.validate(state).ok) return null;
     var c = counts(state), okCounts = c.every(function (x) { return x === 9; });
     if (!okCounts) return null;
+    var m = margin || state.map(function () { return 10; });
     var o = findOrientation(state);
     if (o === AMBIGUOUS) return null;
-    return o || findSwap(state, margin || state.map(function () { return 10; }));
+    // ha a forgatás ÉS egy bizonytalan matricapár cseréje is érvényes állást ad, nem tudjuk, melyik az igazi: nem találgatunk
+    if (o) return findSwap(state, m, 14, true) ? null : o;
+    return findSwap(state, m);
   }
 
   var API = { suggest: suggest, findOrientation: findOrientation, findSwap: findSwap, ROT: ROT, MIR: MIR };
