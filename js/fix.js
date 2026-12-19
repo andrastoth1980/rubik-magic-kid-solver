@@ -15,32 +15,47 @@
   }
   function rotTimes(s, f, k) { var x = s; for (var j = 0; j < k; j++) x = permFace(x, f, ROT); return x; }
 
-  /* Lapok elforgatása/tükrözése: a legkevesebb elforgatott lap, csak ha egyértelmű. */
+  // a 6 lap tükrözése (mirror) és laponkénti elforgatása (m: 2 bit lapnként, 0..3 negyedfordulat) tetszőleges 54 elemű tömbön
+  function transform(arr, mirror, m) {
+    var base = arr, f;
+    if (mirror) for (f = 0; f < 6; f++) base = permFace(base, f, MIR);
+    var out = base.slice();
+    for (f = 0; f < 6; f++) {
+      var k = (m >> (2 * f)) & 3;
+      if (!k) continue;
+      var r = rotTimes(base, f, k);
+      for (var i = 0; i < 9; i++) out[f * 9 + i] = r[f * 9 + i];
+    }
+    return out;
+  }
+  function popRot(m) { var n = 0; for (var f = 0; f < 6; f++) if ((m >> (2 * f)) & 3) n++; return n; }
+  var MAX_ROT = 3; // legfeljebb ennyi elforgatott lapot feltételezünk (több lapnál a javaslat már megbízhatatlan)
+
+  /* Elforgatott lapok keresése: előbb tükrözés nélkül, és csak ha ott nincs egyértelmű találat, tükrözve.
+     A legkevesebb elforgatott lappal érvényes állást adja, csak ha egyértelmű. */
   function findOrientation(state) {
-    var best = null, ambiguous = false;
-    [false, true].forEach(function (mirror) {
-      var base = state;
-      if (mirror) for (var f0 = 0; f0 < 6; f0++) base = permFace(base, f0, MIR);
-      // laponként a 4 elforgatás előre kiszámítva
-      var variants = [];
-      for (var f = 0; f < 6; f++) { variants[f] = []; for (var k = 0; k < 4; k++) variants[f][k] = rotTimes(base, f, k); }
-      for (var m = 0; m < 4096; m++) {
-        var x = base.slice(), n = 0;
-        for (var ff = 0; ff < 6; ff++) {
-          var kk = (m >> (2 * ff)) & 3;
-          if (kk) n++;
-          for (var i = 0; i < 9; i++) x[ff * 9 + i] = variants[ff][kk][ff * 9 + i];
-        }
+    var perms = [];
+    for (var m = 0; m < 4096; m++) if (popRot(m) <= MAX_ROT) perms.push(m);
+    for (var pass = 0; pass < 2; pass++) {
+      var mirror = pass === 1, best = null, ambiguous = false;
+      for (var q = 0; q < perms.length; q++) {
+        var mm = perms[q], n = popRot(mm);
         if (best && n > best.n) continue;
+        var x = transform(state, mirror, mm);
         if (!Cube.validate(x).ok) continue;
-        if (!best || n < best.n) { best = { state: x, n: n, mirror: mirror }; ambiguous = false; }
+        if (!best || n < best.n) { best = { state: x, n: n, m: mm }; ambiguous = false; }
         else if (n === best.n && x.join('') !== best.state.join('')) ambiguous = true;
       }
-    });
-    if (!best || ambiguous) return null;
-    var changed = [];
-    for (var i2 = 0; i2 < 54; i2++) if (best.state[i2] !== state[i2]) changed.push(i2);
-    return { kind: 'rot', state: best.state, changed: changed, faces: best.n, mirror: best.mirror };
+      if (best && !ambiguous) {
+        var ident = []; for (var i0 = 0; i0 < 54; i0++) ident.push(i0);
+        var perm = transform(ident, mirror, best.m); // új[i] = régi[perm[i]]
+        var changed = [];
+        for (var i2 = 0; i2 < 54; i2++) if (best.state[i2] !== state[i2]) changed.push(i2);
+        return { kind: 'rot', state: best.state, changed: changed, faces: best.n, mirror: mirror, perm: perm };
+      }
+      if (best && ambiguous) return null; // tükrözés nélkül kétértelmű: ne találgassunk
+    }
+    return null;
   }
 
   function counts(state) { var c = [0, 0, 0, 0, 0, 0]; state.forEach(function (v) { if (v >= 0 && v <= 5) c[v]++; }); return c; }
@@ -50,7 +65,7 @@
     var c = counts(state);
     for (var q = 0; q < 6; q++) if (c[q] !== 9) return null; // a cserék megtartják a darabszámot
     var ids = [];
-    for (var i = 0; i < 54; i++) if (i % 9 !== 4) ids.push(i);
+    for (var i = 0; i < 54; i++) if (i % 9 !== 4 && margin[i] < 99) ids.push(i); // a kézzel javított (99) matricákhoz nem nyúlunk
     ids.sort(function (a, b) { return margin[a] - margin[b]; });
     ids = ids.slice(0, K || 14);
     var hits = [];
@@ -86,6 +101,8 @@
     }
     if (!hits.length) return null;
     hits.sort(function (u, v) { return u.score - v.score; });
+    // kétértelmű: a második legjobb csaknem ugyanolyan jó -> ne találgassunk
+    if (hits.length > 1 && hits[1].score <= hits[0].score * 1.05 + 0.5) return null;
     return { kind: 'swap', state: hits[0].state, changed: hits[0].changed, alternatives: hits.length };
   }
 

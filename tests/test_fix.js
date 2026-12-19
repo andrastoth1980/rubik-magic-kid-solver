@@ -34,8 +34,51 @@ console.log(`forgatás: jó ${good}/${T}, nincs javaslat ${none}, téves ${wrong
 }
 // 4) érvényes állásra nincs javaslat; hibás darabszámra nincs
 { const st = scramble(); ok &= F.suggest(st, st.map(() => 5)) === null; const y = st.slice(); y[0] = y[0] === 0 ? 1 : 0; ok &= F.suggest(y, y.map(() => 5)) === null; }
-// 5) validate: bad és counts
-{ const st = scramble(); const y = st.slice(); const a = 0, b = 1; if (y[a] !== y[b]) { y[a] = st[b]; y[b] = st[a]; } const v = C.validate(y);
-  if (!v.ok && v.code === 'piece') { console.log('bad:', v.bad.length > 0 && v.bad.every(i => i >= 0 && i < 54)); ok &= v.bad.length > 0; }
-  const z = st.slice(); z[0] = (z[0] + 1) % 6; const vz = C.validate(z); ok &= vz.code === 'count' && Array.isArray(vz.counts); }
+// 5) validate: bad (mindkét ütköző darab) és counts
+{
+  let tested = 0, bothOk = 0;
+  for (let t = 0; t < 200 && tested < 40; t++) {
+    const st = scramble(), y = st.slice(); let a, b; do { a = ri(54); b = ri(54); } while (a % 9 === 4 || b % 9 === 4 || st[a] === st[b]);
+    y[a] = st[b]; y[b] = st[a]; const v = C.validate(y);
+    if (v.ok || v.code !== 'piece') continue;
+    tested++; ok &= Array.isArray(v.bad) && v.bad.length > 0 && v.bad.every(i => i >= 0 && i < 54);
+    if (v.bad.indexOf(a) >= 0 && v.bad.indexOf(b) >= 0) bothOk++;
+  }
+  console.log(`bad: ${tested} eset, a két érintett matrica mindkettő jelölve ${bothOk}`); ok &= tested >= 20 && bothOk >= tested * 0.7;
+  const st = scramble(), z = st.slice(); z[0] = (z[0] + 1) % 6; const vz = C.validate(z); ok &= vz.code === 'count' && Array.isArray(vz.counts);
+}
+// 6) 3-as körcsere és két külön csere
+{
+  let g3 = 0, n3 = 0, g22 = 0, n22 = 0, w3 = 0, w22 = 0;
+  for (let t = 0; t < 150 && n3 < 25; t++) {
+    const st = scramble(), x = st.slice(), margin = st.map(() => 30); const ids = []; while (ids.length < 3) { const i = ri(54); if (i % 9 !== 4 && ids.indexOf(i) < 0) ids.push(i); }
+    if (new Set(ids.map(i => st[i])).size < 3) continue;
+    x[ids[0]] = st[ids[1]]; x[ids[1]] = st[ids[2]]; x[ids[2]] = st[ids[0]]; ids.forEach((i, k) => margin[i] = 1 + k);
+    if (C.validate(x).ok) continue; n3++;
+    const r = F.suggest(x, margin); if (r && r.state.join('') === st.join('')) g3++; else if (r) w3++;
+  }
+  for (let t = 0; t < 150 && n22 < 15; t++) {
+    const st = scramble(), x = st.slice(), margin = st.map(() => 30); const ids = []; while (ids.length < 4) { const i = ri(54); if (i % 9 !== 4 && ids.indexOf(i) < 0) ids.push(i); }
+    if (st[ids[0]] === st[ids[1]] || st[ids[2]] === st[ids[3]]) continue;
+    x[ids[0]] = st[ids[1]]; x[ids[1]] = st[ids[0]]; x[ids[2]] = st[ids[3]]; x[ids[3]] = st[ids[2]]; ids.forEach((i, k) => margin[i] = 1 + k);
+    if (C.validate(x).ok) continue; n22++;
+    const r = F.suggest(x, margin); if (r && r.state.join('') === st.join('')) g22++; else if (r) w22++;
+  }
+  console.log(`3-as körcsere: jó ${g3}/${n3} (téves ${w3}), két csere: jó ${g22}/${n22} (téves ${w22})`);
+  // ritka, hogy egy érvényes, de más csere nyer; ez csak javaslat, de ne legyen gyakori
+  ok &= n3 >= 10 && g3 >= n3 * 0.5 && w3 <= Math.max(1, n3 * 0.1) && g22 >= n22 * 0.4 && w22 <= Math.max(2, n22 * 0.2);
+}
+// 7) kézzel javított (99) matricákhoz nem nyúl; kétértelmű esetben nincs javaslat
+{
+  const st = scramble(), x = st.slice(); let a, b; do { a = ri(54); b = ri(54); } while (a % 9 === 4 || b % 9 === 4 || st[a] === st[b]);
+  x[a] = st[b]; x[b] = st[a]; const margin = st.map(() => 99);
+  if (!C.validate(x).ok) ok &= F.suggest(x, margin) === null;
+  const flat = st.map(() => 10); const r = F.suggest(x, flat); // minden margó egyforma: ha több jelölt is jó, nincs javaslat; ha egyetlen, az az eredeti
+  if (r) ok &= r.state.join('') === st.join('') || r.alternatives === 1;
+}
+// 8) a rot javaslat perm-je a mintákra is alkalmazható: új[i] = régi[perm[i]]
+{
+  const st = scramble(); let x = st.slice(); for (let i = 0; i < 9; i++) x[2 * 9 + i] = st[2 * 9 + F.ROT[i]];
+  if (!C.validate(x).ok) { const r = F.suggest(x, x.map(() => 10)); ok &= !!r && r.kind === 'rot' && !r.mirror && r.perm.map(j => x[j]).join('') === r.state.join('') && r.state.join('') === st.join(''); }
+}
 console.log(ok ? 'fix: rendben' : 'fix: HIBA'); process.exit(ok ? 0 : 1);

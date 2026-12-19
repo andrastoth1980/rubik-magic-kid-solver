@@ -51,6 +51,21 @@ ok &= run('nehéz (zaj 15, szín ±12%, fény)', 15, 0.12, true, 300, 0.95);
   const b = run('AWB 0.8, illesztéssel   ', 8, 0.05, false, 300, 0.97, { awb: 0.8 });
   ok &= b;
 }
+// automatikus fotózás segédei
+{
+  const face = [0, 1, 2, 3, 4, 5, 0, 1, 2].map(i => V.NOMINAL[i].slice());
+  const noisy = face.map(p => p.map(v => v + (rnd() - 0.5) * 8));
+  ok &= V.frameDiff(face, noisy) < 8;
+  const moved = face.map(p => p.map(v => 255 - v));
+  ok &= V.frameDiff(face, moved) > 100;
+  const med = V.medianOf([face, noisy, face]); ok &= V.frameDiff(face, med) < 8;
+  const L = V.looksLikeFace(face); ok &= L.face && L.distinct >= 5;
+  ok &= !V.looksLikeFace(face.map(() => [20, 20, 25])).face;
+  // egyszínű kép (fal, bőrszín, faasztal, kész oldal) nem sül el automatikusan: distinct < 2
+  [[185, 185, 185], [170, 130, 100], [120, 120, 125], V.NOMINAL[3]].forEach(c => { const r = V.looksLikeFace(face.map(() => c.slice())); ok &= r.distinct < 2; });
+  ok &= V.medianOf([face]).length === 9;
+  console.log('auto-segédek', ok ? 'rendben' : 'HIBA');
+}
 // nominalGuess
 let g = 0; for (let i = 0; i < 6; i++) if (V.nominalGuess(V.NOMINAL[i]) === i) g++;
 console.log('nominalGuess ' + g + '/6'); ok &= g === 6;

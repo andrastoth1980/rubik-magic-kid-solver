@@ -38,8 +38,8 @@ p { margin: 0 0 10px; }
 .net-face { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .net-st { aspect-ratio: 1; border-radius: 5px; border: 1px solid rgba(0,0,0,.35); padding: 0; cursor: pointer; }
 .net-st.center { cursor: default; outline: 2px solid #1c2230; outline-offset: -3px; }
-.net-st.bad { outline: 3px solid #d62839; outline-offset: -2px; animation: blink 0.9s ease-in-out infinite; }
-.net-st.hint { outline: 3px solid #1d5fd6; outline-offset: -2px; animation: blink 0.9s ease-in-out infinite; }
+.net-st.bad { outline: 3px solid #1c2230; outline-offset: -2px; box-shadow: inset 0 0 0 2px #fff; animation: blink 0.9s ease-in-out infinite; }
+.net-st.hint { outline: 3px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 2px #1c2230, inset 0 0 0 2px #1c2230; animation: blink 0.9s ease-in-out infinite; z-index: 1; position: relative; }
 .net-st.sel { outline: 3px solid #1c2230; outline-offset: -2px; transform: scale(.88); }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .sw { position: relative; }
@@ -72,3 +72,8 @@ p { margin: 0 0 10px; }
 .prog { height: 8px; background: #e3e7f2; border-radius: 6px; overflow: hidden; margin: 8px 0 12px; }
 .prog i { display: block; height: 100%; background: var(--ok); }
 details summary { cursor: pointer; font-weight: 600; }
+
+.autoopt { display: block; margin: 8px 0 2px; }
+.automsg { min-height: 1.4em; margin: 2px 0 6px; font-weight: 600; }
+.vid .frame.hold { border-color: #f3c77a; }
+.vid .frame.ok { border-color: #16a34a; box-shadow: 0 0 0 9999px rgba(22,163,74,.25); }

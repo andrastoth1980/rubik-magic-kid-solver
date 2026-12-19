@@ -111,13 +111,16 @@
       posList.forEach(function (p, idx) {
         homeIdx[setKey(facelets(p).map(function (f) { return FL[f].face; }))] = idx;
       });
-      var used = {}, perm = [], failed = false;
+      var used = {}, usedFs = {}, perm = [], failed = false;
       for (var a = 0; a < posList.length; a++) {
         var fs = facelets(posList[a]);
         var cols = fs.map(function (f) { return s[f]; });
         var h = homeIdx[setKey(cols)];
-        if (h === undefined || used[h]) { bad.push.apply(bad, fs); failed = true; perm.push(0); orient.push(0); continue; }
-        used[h] = true; perm.push(h);
+        if (h === undefined || used[h]) {
+          bad.push.apply(bad, fs); if (h !== undefined && usedFs[h]) bad.push.apply(bad, usedFs[h]); // ütközésnél mindkét példány
+          failed = true; perm.push(0); orient.push(0); continue;
+        }
+        used[h] = true; usedFs[h] = fs; perm.push(h);
         // fordulat: az U/D-színű (0 vagy 3) matrica helye; élnél az U/D, ill. F/B szín
         var o;
         if (size === 3) {

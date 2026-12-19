@@ -99,6 +99,7 @@
   /* samples: 54 db [r,g,b] (lapsorrend U R F D L B, soronként). Visszaad: {labels:[54], margin:[54]}.
      A kamera automatikus fehéregyensúlya lapról lapra változik: besorolás után laponként csatornánkénti
      erősítést (von Kries) illesztünk a színek globális átlagához, és újra besorolunk. opts.wb === false kikapcsolja. */
+  var LAMBDA = 0.01;
   function classify(samples, opts) {
     var wb = !(opts && opts.wb === false);
     var linS = samples.map(toLin);
@@ -116,7 +117,8 @@
       for (var f = 0; f < 6; f++) for (var ch = 0; ch < 3; ch++) {
         var num = 0, den = 0;
         for (var i2 = f * 9; i2 < f * 9 + 9; i2++) { num += adj[i2][ch] * mean[res.labels[i2]][ch]; den += adj[i2][ch] * adj[i2][ch]; }
-        if (den > 1e-9) gains[f][ch] = Math.max(0.5, Math.min(2, gains[f][ch] * (num / den)));
+        // kis regularizáció (LAMBDA): a sötét csatornák (pl. kék a sárga/narancs lapon) zaja ne lendítse ki az erősítést
+        gains[f][ch] = Math.max(0.5, Math.min(2, gains[f][ch] * ((num + LAMBDA) / (den + LAMBDA))));
       }
     }
     return res;
@@ -146,6 +148,39 @@
   }
   function med(a) { if (!a.length) return 0; a.sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
 
-  var API = { classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
+  /* Automatikus fotózás segédei */
+  // két minta (9 db [r,g,b]) legnagyobb csatornánkénti eltérése
+  function frameDiff(a, b) {
+    var m = 0;
+    for (var i = 0; i < 9; i++) for (var k = 0; k < 3; k++) { var d = Math.abs(a[i][k] - b[i][k]); if (d > m) m = d; }
+    return m;
+  }
+  // több minta cellánkénti, csatornánkénti mediánja
+  function medianOf(list) {
+    var out = [];
+    for (var i = 0; i < 9; i++) {
+      var px = [];
+      for (var k = 0; k < 3; k++) px.push(med(list.map(function (x) { return x[i][k]; })));
+      out.push(px);
+    }
+    return out;
+  }
+  // kockalapnak látszik-e: minden cella világos (nem sötét háttér/kéz árnyéka), és a cellák többségének színe a kocka színeihez közel esik
+  function looksLikeFace(s) {
+    var distinct = {}, near = 0;
+    for (var i = 0; i < 9; i++) {
+      if (Math.max(s[i][0], s[i][1], s[i][2]) < 70) return { face: false, distinct: 0 };
+      var lab = rgb2lab(s[i]), best = 1e9, bi = 0;
+      for (var n = 0; n < 6; n++) { var d = dist(lab, rgb2lab(NOMINAL[n])); if (d < best) { best = d; bi = n; } }
+      distinct[bi] = 1;
+      if (best < 70) near++;
+    }
+    var nd = Object.keys(distinct).length;
+    // legfeljebb 2 kiugró cella (csillanás). distinct = hány különböző kockaszín látszik: egyszínű képnél (fal, kéz,
+    // vagy egy kész oldal) 1, ezért az automatikus fotózás ilyenkor nem sül el, hanem a kézi gombot kéri.
+    return { face: near >= 7, distinct: near >= 7 ? nd : 0 };
+  }
+
+  var API = { frameDiff: frameDiff, medianOf: medianOf, looksLikeFace: looksLikeFace, classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Vision = API;
 })(typeof window !== 'undefined' ? window : globalThis);
