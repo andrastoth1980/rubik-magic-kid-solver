@@ -65,8 +65,17 @@
   }
 
   /* ---------- kézi színezés indítása (kezdőlapról vagy kamerahibánál) ---------- */
+  function blankState() { var st = []; for (var i = 0; i < 54; i++) st[i] = (i % 9 === 4) ? Math.floor(i / 9) : -1; return st; }
+  // a kézzel megadott színek megmaradnak újratöltés után is (ne kelljen elölről bekattintani)
+  function loadDraft() {
+    try {
+      var d = JSON.parse(localStorage.getItem('rubik-draft') || 'null');
+      if (Array.isArray(d) && d.length === 54 && d.every(function (v, i) { return i % 9 === 4 ? v === Math.floor(i / 9) : (v >= -1 && v <= 5 && v === Math.floor(v)); })) return d;
+    } catch (e) { }
+    return null;
+  }
   function startManual() {
-    var st = []; for (var i = 0; i < 54; i++) st[i] = (i % 9 === 4) ? Math.floor(i / 9) : -1;
+    var st = loadDraft() || blankState();
     S.state = st; S.samples = null; S.margin = null; S.edited = {}; S.rescan = null; S.mode = 'paint'; S.swapFirst = null; S.sug = null; S.undo = []; S.advanced = true; S.pieceTurned = false;
     stopCamera(); go('check');
   }
@@ -585,7 +594,10 @@
       '<div id="fix"></div><div id="net"></div><p class="err" id="verr" role="status" aria-live="polite"></p>' + rs +
       '<p><button type="button" class="mode" id="bUndo">' + esc(T('undo')) + '</button></p>' +
       '<div class="row"><button class="btn sec" id="bRe">' + esc(T('checkRescan')) + '</button><button class="btn" id="bGo">' + esc(T('checkSolve')) + '</button></div>' +
+      (!S.samples ? '<p><button type="button" class="mode" id="bClear">' + esc(T('clearAll')) + '</button></p>' : '') +
       (S.samples ? '<p><button type="button" class="mode" id="bExp">' + esc(T('exportData')) + '</button> <button type="button" class="mode" id="bSimple">' + esc(T('kidSimple')) + '</button></p>' : '') + '</div>');
+    var bc = document.getElementById('bClear');
+    if (bc) bc.onclick = function () { S.undo.push({ state: S.state.slice(), edited: Object.assign({}, S.edited), samples: S.samples, margin: S.margin, turned: S.pieceTurned }); S.state = blankState(); S.edited = {}; S.pieceTurned = false; S.sug = null; S.swapFirst = null; try { localStorage.removeItem('rubik-draft'); } catch (_) { } draw(); };
     var bs = document.getElementById('bSimple'); if (bs) bs.onclick = function () { clearTimeout(S.sugTimer); S.advanced = false; S.asks = 0; S.lastAskFace = null; check(); };
     document.querySelectorAll('.sw').forEach(function (e) {
       e.onclick = function () { S.mode = 'paint'; S.swapFirst = null; S.paint = +e.getAttribute('data-c'); draw(true); };
@@ -646,6 +658,7 @@
       var hint = S.sug ? S.sug.changed : [];
       var bad = (!S.sug && !v.ok && (v.code === 'piece' || v.code === 'twist' || v.code === 'flip') && v.bad) ? v.bad : []; // javaslat esetén csak a javaslat villog; csavar/fordítás hibánál a gyanús (nem alap-tájolású) darabok
       Render3D.renderNet(document.getElementById('net'), S.state, { onTap: tap, bad: bad, hint: hint, sel: S.swapFirst === null ? -1 : S.swapFirst });
+      if (!S.samples) { try { localStorage.setItem('rubik-draft', JSON.stringify(S.state)); } catch (_) { } } // kézi állás mentése
       var msg = v.ok ? '' : T('err_' + v.code) + (bad.length ? ' ' + T(v.code === 'piece' ? 'badNote' : 'suspectNote') : '');
       document.getElementById('verr').textContent = msg;
       document.getElementById('bGo').disabled = !v.ok;

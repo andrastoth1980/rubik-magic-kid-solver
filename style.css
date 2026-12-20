@@ -38,8 +38,9 @@ p { margin: 0 0 10px; }
 .net-face { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .net-st { aspect-ratio: 1; border-radius: 5px; border: 1px solid rgba(0,0,0,.35); padding: 0; cursor: pointer; }
 .net-st.center { cursor: default; outline: 2px solid #1c2230; outline-offset: -3px; }
-.net-st.bad { outline: 3px solid #1c2230; outline-offset: -2px; box-shadow: inset 0 0 0 2px #fff; animation: blink 0.9s ease-in-out infinite; }
-.net-st.hint { outline: 3px solid #fff; outline-offset: -2px; box-shadow: 0 0 0 2px #1c2230, inset 0 0 0 2px #1c2230; animation: blink 0.9s ease-in-out infinite; z-index: 1; position: relative; }
+.net-st.bad { position: relative; z-index: 1; outline: 4px solid #e0008c; outline-offset: -2px; box-shadow: inset 0 0 0 3px #fff, 0 0 0 2px #fff; animation: blink 0.9s ease-in-out infinite; }
+.net-st.bad::after { content: '!'; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 15px; text-shadow: 0 0 3px #e0008c, 0 0 3px #e0008c, 0 0 2px #000; pointer-events: none; }
+.net-st.hint { outline: 4px solid #0b5fff; outline-offset: -2px; box-shadow: inset 0 0 0 3px #fff, 0 0 0 2px #fff; animation: blink 0.9s ease-in-out infinite; z-index: 1; position: relative; }
 .net-st.sel { outline: 3px solid #1c2230; outline-offset: -2px; transform: scale(.88); }
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .sw { position: relative; }
@@ -82,8 +83,7 @@ button.sw { padding: 0; font: inherit; }
 button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #111; outline-offset: 2px; box-shadow: 0 0 0 3px #fff; }
 @media (prefers-reduced-motion: reduce) {
   .net-st.bad, .net-st.hint { animation: none; }
-  .net-st.bad { outline-width: 4px; }
-  .net-st.hint { outline-width: 4px; }
+  .net-st.bad, .net-st.hint { outline-width: 5px; }
 }
 
 .cv-st.cv-hl { box-shadow: inset 0 0 0 4px rgba(255,255,255,.95), inset 0 0 0 7px #1c2230; }
