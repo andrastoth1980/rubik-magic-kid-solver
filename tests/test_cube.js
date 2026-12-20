@@ -38,5 +38,24 @@ ok(C.validate(null).code === 'count', 'null'); ok(C.validate([1,2,3]).code === '
 { let b = C.solved().map(String); ok(C.validate(b).code === 'count', 'string elemek'); }
 { const r = require('../js/solver.js').solve(C.solved().map(String)); ok(!r.ok, 'solve string'); }
 { const r = require('../js/solver.js').solve(null); ok(!r.ok, 'solve null'); }
+
+// sarok/él szerkesztő eszköz: a csavart sarok 'twist', a megfordított él 'flip' hibát ad; 3x (sarok) ill. 2x (él) visszaáll
+{
+  let okTools = true; const mvs = C.ALL_MOVES;
+  for (let t = 0; t < 40; t++) {
+    let x = C.solved(); for (let j = 0; j < 30; j++) x = C.applyMove(x, mvs[Math.floor(Math.random() * mvs.length)]);
+    let ci; do { ci = Math.floor(Math.random() * 54); } while (C.pieceOf(ci).length !== 3);
+    let ei; do { ei = Math.floor(Math.random() * 54); } while (C.pieceOf(ei).length !== 2);
+    let y = C.turnPiece(x, ci); okTools = okTools && C.validate(y).code === 'twist';
+    y = C.turnPiece(C.turnPiece(y, ci), ci); okTools = okTools && C.validate(y).ok && y.join() === x.join();
+    { const b = C.validate(C.turnPiece(x, ci)).bad; okTools = okTools && Array.isArray(b) && b.length >= 3 && b.length % 3 === 0; } // gyanús sarkok (nem alap-tájolásúak); a valódi hibás sarok is lehet 0-s tájolású
+    let z = C.turnPiece(x, ei); okTools = okTools && C.validate(z).code === 'flip' && C.validate(z).bad.length >= 2 && C.validate(z).bad.length % 2 === 0;
+    z = C.turnPiece(z, ei); okTools = okTools && C.validate(z).ok && z.join() === x.join();
+  }
+  // a középső matrica egyedül áll: nem változik
+  okTools = okTools && C.pieceOf(4).length === 1 && C.turnPiece(C.solved(), 4).join() === C.solved().join();
+  if (!okTools) { console.log('HIBA: sarok/él eszköz'); fail++; } else console.log('sarok/él eszköz rendben');
+}
+
 console.log(fail ? fail + ' hiba' : 'cube: minden rendben');
 process.exit(fail ? 1 : 0);

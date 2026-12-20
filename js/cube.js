@@ -95,6 +95,19 @@
     }
     return par;
   }
+  /* Egy darab (él: 2, sarok: 3, közép: 1 matrica) matricáinak indexei: az azonos cellapozíciójú matricák. */
+  var PIECE_OF = [];
+  (function () { for (var i = 0; i < 54; i++) { var p = []; for (var j = 0; j < 54; j++) if (FL[j].pos.join() === FL[i].pos.join()) p.push(j); PIECE_OF[i] = p; } })();
+  function pieceOf(i) { return PIECE_OF[i].slice(); }
+  /* A darab elforgatása/megfordítása a helyén: sarok = a 3 matrica színének ciklikus körbeforgatása (csavarás), él = a 2 szín cseréje (fordítás).
+     Valódi kockán ez csak szétszedéssel lehetséges; a szerkesztő ezzel lehet javítani, ha egy sarkot/élt rosszul adtak meg. */
+  function turnPiece(s, i) {
+    var p = PIECE_OF[i], o = s.slice();
+    if (p.length === 3) { o[p[0]] = s[p[1]]; o[p[1]] = s[p[2]]; o[p[2]] = s[p[0]]; }
+    else if (p.length === 2) { o[p[0]] = s[p[1]]; o[p[1]] = s[p[0]]; }
+    return o;
+  }
+
   /* Előszámított táblák (helyenként egyszer): a validate() sokszor fut (pl. 4096 tájolás), ezért nem építünk újra semmit hívásonként. */
   var TABLES = {};
   function firstIdxOf(fl) { // él: a hely "elsődleges" matricája (U/D lap, különben F/B lap)
@@ -128,6 +141,7 @@
     for (i = 0; i < 6; i++) if (cnt[i] !== 9) return { ok: false, code: 'count', counts: cnt };
     for (i = 0; i < 6; i++) if (s[CENTER[i]] !== i) return { ok: false, code: 'count', counts: cnt };
     var bad = []; // a hibás darabok matricái (a 'piece' hibához)
+    var oriented = []; // a nem alap-tájolású (csavart sarok / fordított él) darabok matricái (a 'twist'/'flip' hibához: ezek a gyanús darabok)
     function build(posList, size) {
       var T = tablesFor(posList, size), homeIdx = T.homeIdx, orient = [];
       var used = {}, usedFs = {}, perm = [], failed = false;
@@ -160,6 +174,7 @@
           // él: a hely "elsődleges" matricája (U/D lap, különben F/B lap) legyen a darab elsődleges színe
           o = (cols[T.firstIdx[a]] === T.homeFirst[h]) ? 0 : 1;
         }
+        if (o !== 0) oriented.push({ size: size, fs: fs });
         orient.push(o);
       }
       return failed ? null : { perm: perm, orient: orient };
@@ -169,8 +184,9 @@
     var ts = 0, fl = 0;
     c.orient.forEach(function (o) { ts += o; });
     e.orient.forEach(function (o) { fl += o; });
-    if (ts % 3 !== 0) return { ok: false, code: 'twist' };
-    if (fl % 2 !== 0) return { ok: false, code: 'flip' };
+    function suspects(size) { var out = []; oriented.forEach(function (p) { if (p.size === size) out.push.apply(out, p.fs); }); return out; }
+    if (ts % 3 !== 0) return { ok: false, code: 'twist', bad: suspects(3) };
+    if (fl % 2 !== 0) return { ok: false, code: 'flip', bad: suspects(2) };
     if (perm_parity(e.perm) !== perm_parity(c.perm)) return { ok: false, code: 'swap' };
     return { ok: true };
   }
@@ -179,7 +195,7 @@
     FACES: FACES, NORMAL: NORMAL, CENTER: CENTER, FL: FL, find: find, dot: dot, cross: cross,
     MOVEPERM: MOVEPERM, ALL_MOVES: ALL_MOVES, solved: solved, applyMove: applyMove, applyAlg: applyAlg,
     parse: parse, invertMove: invertMove, invertAlg: invertAlg, isSolved: isSolved, validate: validate,
-    facelets: facelets
+    facelets: facelets, pieceOf: pieceOf, turnPiece: turnPiece
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Cube = API;
 })(typeof window !== 'undefined' ? window : globalThis);

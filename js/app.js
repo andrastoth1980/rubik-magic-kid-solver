@@ -6,7 +6,7 @@
   var S = {
     screen: 'home', lang: 'en',
     stream: null, scanIdx: 0, scanned: [], pending: null,
-    auto: true, advOpen: false, scanMode: 'free', freeFailed: false, freeToken: null, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.72, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
+    auto: true, pieceTurned: false, advOpen: false, scanMode: 'free', freeFailed: false, freeToken: null, advanced: false, asks: 0, lastAskFace: null, debug: /[?&]debug\b/.test(location.search), mirror: null, frame: 0.72, speed: 'normal', guidePos: 0, undo: [], scanToken: null, ac: null, samples: null, margin: null, edited: {}, sug: null, sugTimer: null, mode: 'paint', swapFirst: null, rescan: null, wbLocked: false,
     state: null, paint: 0, view: null, solution: null, stepIdx: 0, token: null, playing: false
   };
   // beolvasási sorrend és a "felül lévő középső négyzet" lapja
@@ -67,7 +67,7 @@
   /* ---------- kézi színezés indítása (kezdőlapról vagy kamerahibánál) ---------- */
   function startManual() {
     var st = []; for (var i = 0; i < 54; i++) st[i] = (i % 9 === 4) ? Math.floor(i / 9) : -1;
-    S.state = st; S.samples = null; S.margin = null; S.edited = {}; S.rescan = null; S.mode = 'paint'; S.swapFirst = null; S.sug = null; S.undo = []; S.advanced = true;
+    S.state = st; S.samples = null; S.margin = null; S.edited = {}; S.rescan = null; S.mode = 'paint'; S.swapFirst = null; S.sug = null; S.undo = []; S.advanced = true; S.pieceTurned = false;
     stopCamera(); go('check');
   }
 
@@ -85,7 +85,7 @@
     document.getElementById('bDemo').onclick = function () {
       var st = Cube.solved(), mv = Cube.ALL_MOVES;
       for (var j = 0; j < 30; j++) st = Cube.applyMove(st, mv[Math.floor(Math.random() * mv.length)]);
-      S.state = st; S.samples = null; S.margin = null; S.edited = {}; S.mode = 'paint'; S.swapFirst = null; startGuide();
+      S.state = st; S.samples = null; S.margin = null; S.edited = {}; S.mode = 'paint'; S.swapFirst = null; S.pieceTurned = false; startGuide();
     };
   }
 
@@ -473,10 +473,10 @@
     }, 60);
   }
   // közös nullázás: új beolvasás indulásakor semmi nem maradhat a régiből
-  function resetScan() { S.scanIdx = 0; S.scanned = []; S.pending = null; S.rescan = null; S.freeFailed = false; S.freeToken = null; }
+  function resetScan() { S.pieceTurned = false; S.scanIdx = 0; S.scanned = []; S.pending = null; S.rescan = null; S.freeFailed = false; S.freeToken = null; }
 
   /* ---------- eredmény: gyerekbarát nézet (Kezdjük / javítási javaslat / egyenkénti kérdés) ---------- */
-  function snapState() { S.undo.push({ state: S.state.slice(), edited: Object.assign({}, S.edited), samples: S.samples, margin: S.margin }); if (S.undo.length > 100) S.undo.shift(); }
+  function snapState() { S.undo.push({ state: S.state.slice(), edited: Object.assign({}, S.edited), samples: S.samples, margin: S.margin, turned: S.pieceTurned }); if (S.undo.length > 100) S.undo.shift(); }
   function effMargin() { return S.state.map(function (_, i) { return S.edited[i] ? 99 : (S.margin ? S.margin[i] : 10); }); }
   // a matrica valószínű másik színe: a többi matrica színenkénti átlagához legközelebbi (opcionálisan csak az engedélyezettek közül)
   function altColour(i, allowed) {
@@ -495,7 +495,7 @@
   function pickQuestion(v) {
     var cnt = [0, 0, 0, 0, 0, 0], pool = [], i;
     S.state.forEach(function (c) { if (c >= 0 && c <= 5) cnt[c]++; });
-    if (v.code === 'piece' && v.bad && v.bad.length) pool = v.bad.slice();
+    if ((v.code === 'piece' || v.code === 'twist' || v.code === 'flip') && v.bad && v.bad.length) pool = v.bad.slice();
     else if (v.code === 'count') { for (i = 0; i < 54; i++) if (cnt[S.state[i]] > 9) pool.push(i); }
     else for (i = 0; i < 54; i++) pool.push(i);
     var m = S.margin || [];
@@ -527,7 +527,11 @@
         '<p><button type="button" class="mode" id="bCheck">' + esc(T('kidCheck')) + '</button></p>';
     } else {
       sug = v.code !== 'count' ? Fix.suggest(S.state, effMargin()) : null;
-      if (sug) {
+      if (!sug && (v.code === 'twist' || v.code === 'flip')) { // fizikailag lehetetlen állás (egy darab csavart/fordított): nem színkérdés, hanem a darab javítása a hálón
+        body = '<h2>' + esc(T('kidTwistTitle')) + '</h2><p>' + esc(T('err_' + v.code)) + '</p><div id="net" class="netsmall"></div>' +
+          '<button type="button" class="btn big" id="bTwistGo">' + esc(T('kidTwistGo')) + '</button>' +
+          (S.samples ? '<p><button type="button" class="mode" id="bRescanAll">' + esc(T('checkRescan')) + '</button></p>' : '');
+      } else if (sug) {
         body = '<h2>' + esc(T('kidFixTitle')) + '</h2><p>' + esc(sug.kind === 'rot' ? T('fixRot') : T('fixSwap', { n: sug.changed.length })) + '</p><div id="net" class="netsmall"></div>' +
           '<button type="button" class="btn big" id="bFix">' + esc(T('fixApply')) + '</button>' +
           '<p><button type="button" class="mode" id="bCheck">' + esc(T('kidLook')) + '</button>' + (S.undo.length ? ' <button type="button" class="mode" id="bUndoK">' + esc(T('undo')) + '</button>' : '') + '</p>';
@@ -553,11 +557,13 @@
     }
     shell('<div class="card">' + body + '<p class="err" id="verr" role="status" aria-live="polite"></p></div>');
     var $ = function (id) { return document.getElementById(id); };
-    if ($('net')) Render3D.renderNet($('net'), S.state, { hint: sug ? sug.changed : [] });
+    if ($('net')) Render3D.renderNet($('net'), S.state, { hint: sug ? sug.changed : [], bad: (!sug && !v.ok && (v.code === 'twist' || v.code === 'flip') && v.bad) ? v.bad : [] });
     if ($('bStart')) $('bStart').onclick = startGuide;
+    if ($('bTwistGo')) $('bTwistGo').onclick = function () { S.advanced = true; S.mode = v.code === 'twist' ? 'corner' : 'edge'; S.swapFirst = null; check(); };
+    if ($('bRescanAll')) $('bRescanAll').onclick = function () { resetScan(); go('scan'); };
     if ($('bCheck')) $('bCheck').onclick = function () { S.advanced = true; check(); };
     if ($('bFix')) $('bFix').onclick = function () { applySuggestion(sug); checkKid(); };
-    if ($('bUndoK')) $('bUndoK').onclick = function () { var u = S.undo.pop(); if (!u) return; S.state = u.state; S.edited = u.edited; S.samples = u.samples; S.margin = u.margin; S.asks = Math.max(0, S.asks - 1); checkKid(); };
+    if ($('bUndoK')) $('bUndoK').onclick = function () { var u = S.undo.pop(); if (!u) return; S.state = u.state; S.edited = u.edited; S.samples = u.samples; S.margin = u.margin; S.pieceTurned = !!u.turned; S.asks = Math.max(0, S.asks - 1); checkKid(); };
     if ($('bRescanFace')) $('bRescanFace').onclick = function () { S.rescan = q !== null ? Math.floor(q / 9) : S.lastAskFace; S.pending = null; go('scan'); };
     if ($('bOther')) $('bOther').onclick = function () { $('others').hidden = !$('others').hidden; $('bOther').setAttribute('aria-expanded', $('others').hidden ? 'false' : 'true'); };
     function choose(c) { snapState(); S.state[q] = c; S.edited[q] = true; S.asks++; S.lastAskFace = Math.floor(q / 9); checkKid(); }
@@ -574,7 +580,7 @@
     var sw = PAL.map(function (c, i) { return '<button type="button" class="sw' + (i === S.paint ? ' sel' : '') + '" data-c="' + i + '" style="background:' + c + '" title="' + esc(I18n.color(i)) + '" aria-label="' + esc(I18n.color(i)) + '" aria-pressed="' + (i === S.paint ? 'true' : 'false') + '"><span class="n"></span></button>'; }).join('');
     var rs = S.samples ? '<div class="rescan"><span class="muted">' + esc(T('rescanFace')) + '</span>' + PAL.map(function (c, i) { return '<button type="button" data-f="' + i + '" style="background:' + c + '" title="' + esc(I18n.color(i)) + '" aria-label="' + esc(T('rescanFace') + ' ' + I18n.color(i)) + '">↻</button>'; }).join('') + '</div>' : '';
     shell('<div class="card"><h2>' + esc(T('checkTitle')) + '</h2><p>' + esc(T('checkHelp')) + '</p>' +
-      '<div class="modes"><button type="button" class="mode" id="mPaint">' + esc(T('paintMode')) + '</button><button type="button" class="mode" id="mSwap">' + esc(T('swapMode')) + '</button></div>' +
+      '<div class="modes"><button type="button" class="mode" id="mPaint">' + esc(T('paintMode')) + '</button><button type="button" class="mode" id="mSwap">' + esc(T('swapMode')) + '</button><button type="button" class="mode" id="mCorner">' + esc(T('cornerMode')) + '</button><button type="button" class="mode" id="mEdge">' + esc(T('edgeMode')) + '</button></div>' +
       '<div class="muted" id="modeHelp"></div><div class="palette" id="pal">' + sw + '</div>' +
       '<div id="fix"></div><div id="net"></div><p class="err" id="verr" role="status" aria-live="polite"></p>' + rs +
       '<p><button type="button" class="mode" id="bUndo">' + esc(T('undo')) + '</button></p>' +
@@ -587,12 +593,20 @@
     function setMode(m) { S.mode = m; S.swapFirst = null; draw(true); } // az állás nem változik: a javaslat marad (nem ugrál az elrendezés)
     document.getElementById('mPaint').onclick = function () { setMode('paint'); };
     document.getElementById('mSwap').onclick = function () { setMode('swap'); };
-    function snap() { S.undo.push({ state: S.state.slice(), edited: Object.assign({}, S.edited), samples: S.samples, margin: S.margin }); if (S.undo.length > 100) S.undo.shift(); }
+    document.getElementById('mCorner').onclick = function () { setMode('corner'); };
+    document.getElementById('mEdge').onclick = function () { setMode('edge'); };
+    function snap() { S.undo.push({ state: S.state.slice(), edited: Object.assign({}, S.edited), samples: S.samples, margin: S.margin, turned: S.pieceTurned }); if (S.undo.length > 100) S.undo.shift(); }
     document.getElementById('bUndo').onclick = function () {
       var u = S.undo.pop(); if (!u) return;
-      S.state = u.state; S.edited = u.edited; S.samples = u.samples; S.margin = u.margin; S.sug = null; S.swapFirst = null; draw();
+      S.state = u.state; S.edited = u.edited; S.samples = u.samples; S.margin = u.margin; S.pieceTurned = !!u.turned; S.sug = null; S.swapFirst = null; draw();
     };
     function tap(i) {
+      if (S.mode === 'corner' || S.mode === 'edge') { // egy darab elforgatása / megfordítása a helyén (szétszedett kockánál előfordulhat)
+        var pc = Cube.pieceOf(i);
+        if (pc.length !== (S.mode === 'corner' ? 3 : 2)) return;
+        S.sug = null; snap(); S.state = Cube.turnPiece(S.state, i); S.pieceTurned = true; pc.forEach(function (j) { S.edited[j] = true; });
+        return draw();
+      }
       if (S.mode === 'swap') {
         if (S.swapFirst === null) { S.swapFirst = i; return draw(true); }
         S.sug = null;
@@ -627,11 +641,12 @@
       });
       document.getElementById('mPaint').classList.toggle('on', S.mode === 'paint'); document.getElementById('mPaint').setAttribute('aria-pressed', S.mode === 'paint' ? 'true' : 'false');
       document.getElementById('mSwap').classList.toggle('on', S.mode === 'swap'); document.getElementById('mSwap').setAttribute('aria-pressed', S.mode === 'swap' ? 'true' : 'false');
-      document.getElementById('modeHelp').textContent = S.mode === 'swap' ? T('swapHelp') : '';
+      ['Corner', 'Edge'].forEach(function (n) { var b = document.getElementById('m' + n); b.classList.toggle('on', S.mode === n.toLowerCase()); b.setAttribute('aria-pressed', S.mode === n.toLowerCase() ? 'true' : 'false'); });
+      document.getElementById('modeHelp').textContent = S.mode === 'swap' ? T('swapHelp') : S.mode === 'corner' ? T('cornerHelp') : S.mode === 'edge' ? T('edgeHelp') : '';
       var hint = S.sug ? S.sug.changed : [];
-      var bad = (!S.sug && !v.ok && v.code === 'piece' && v.bad) ? v.bad : []; // javaslat esetén csak a javaslat villog
+      var bad = (!S.sug && !v.ok && (v.code === 'piece' || v.code === 'twist' || v.code === 'flip') && v.bad) ? v.bad : []; // javaslat esetén csak a javaslat villog; csavar/fordítás hibánál a gyanús (nem alap-tájolású) darabok
       Render3D.renderNet(document.getElementById('net'), S.state, { onTap: tap, bad: bad, hint: hint, sel: S.swapFirst === null ? -1 : S.swapFirst });
-      var msg = v.ok ? '' : T('err_' + v.code) + (bad.length ? ' ' + T('badNote') : '');
+      var msg = v.ok ? '' : T('err_' + v.code) + (bad.length ? ' ' + T(v.code === 'piece' ? 'badNote' : 'suspectNote') : '');
       document.getElementById('verr').textContent = msg;
       document.getElementById('bGo').disabled = !v.ok;
       document.getElementById('bUndo').disabled = !S.undo.length;
@@ -710,7 +725,7 @@
       document.getElementById('bAgain').onclick = function () { go('home'); }; return;
     }
     if (S.stepIdx >= n) {
-      shell(head + '<div class="card"><div id="cube"></div><h2>' + esc(T('doneTitle')) + '</h2><p>' + esc(T('doneText')) + '</p><button class="btn" id="bAgain">' + esc(T('btnAgain')) + '</button></div>');
+      shell(head + '<div class="card"><div id="cube"></div><h2>' + esc(T('doneTitle')) + '</h2><p>' + esc(T('doneText')) + '</p>' + (S.pieceTurned ? '<p class="warn">' + esc(T('pieceTurnedNote')) + '</p>' : '') + '<button class="btn" id="bAgain">' + esc(T('btnAgain')) + '</button></div>');
       S.view = new Render3D.CubeView(document.getElementById('cube')); S.view.setState(S.states[n]);
       document.getElementById('bAgain').onclick = function () { go('home'); }; return;
     }
