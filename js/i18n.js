@@ -4,6 +4,7 @@
   var D = {};
 
   D.en = {
+    btnHome: "Home", btnResume: "▶ Continue solving ({n}/{m})", holdShort: "{b} at the bottom, {f} facing you!",
     title: 'Rubik Magic Kid Solver',
     subtitle: "Show your Rubik's Cube to the camera and I will teach you, step by step, how to solve it.",
     btnCamera: '📷 Scan my cube', btnManual: '🎨 Enter the colors by hand', btnDemo: '🎲 Try a mixed-up demo cube',
@@ -14,7 +15,7 @@
     checkTitle: 'Are the colors right?', checkHelp: 'Pick a color, then tap the squares that are wrong. The middle squares cannot change.',
     checkSolve: '✅ Show me how to solve it', checkRescan: '↩ Scan again', err_count: 'Some color appears too often or not often enough. Please fix the colors.',
     err_piece: 'A little piece has a color mix that does not exist on a real cube. Please check the colors.',
-    err_twist: "One corner looks twisted – turning alone can never do that. Check the blinking corners: if they all match your cube, then one corner of your cube really is twisted. In that case use the “🔄 Corner” tool to turn one corner on the net: the app will solve the cube, and at the end you twist that corner back by hand.",
+    err_twist: "One corner looks twisted – turning alone can never do that. Check the blinking corners: if they all match your cube, then one corner of your cube really is twisted. In that case use the “🔄 Corner” tool to turn one corner on the net: the app will solve the cube, and at the end you twist that corner back by hand. This can happen by accident, even if nobody took the cube apart.",
     err_flip: "One edge piece looks flipped – turning alone can never do that. Check the blinking edges: if they all match your cube, then one edge really is flipped. In that case use the “↔ Edge” tool to flip one edge on the net: the app will solve the cube, and at the end you flip that edge back by hand.",
     err_swap: 'Two pieces look swapped. Please check the colors.',
     err_solver: 'Something went wrong. Please check the colors and try again.',
@@ -125,6 +126,7 @@
   };
 
   D.hu = {
+    btnHome: "Kezdőlap", btnResume: "▶ Folytatom a kirakást ({n}/{m})", holdShort: "{b} alul, {f} feléd néz!",
     title: 'Rubik Magic Kid Solver',
     subtitle: 'Mutasd meg a Rubik-kockádat a kamerának, és lépésről lépésre megtanítom, hogyan rakd ki.',
     btnCamera: '📷 Kocka beolvasása', btnManual: '🎨 Színek megadása kézzel', btnDemo: '🎲 Kipróbálom egy összekevert mintakockával',
@@ -135,7 +137,7 @@
     checkTitle: 'Jók a színek?', checkHelp: 'Válassz egy színt, majd koppints a rossz négyzetekre. A középső négyzetek nem módosíthatók.',
     checkSolve: '✅ Mutasd meg, hogyan rakjam ki', checkRescan: '↩ Újra beolvasom', err_count: 'Valamelyik szín túl sokszor vagy túl ritkán szerepel. Javítsd a színeket.',
     err_piece: 'Az egyik kis darabon olyan színkeverék van, ami igazi kockán nem létezik. Nézd át a színeket.',
-    err_twist: "Az egyik sarok elforgatottnak tűnik – ez rendes forgatással nem jöhet létre. Nézd át a villogó sarkokat: ha minden egyezik a kockáddal, akkor a kockádon egy sarok tényleg el van csavarva. Ilyenkor a „🔄 Sarok” eszközzel forgass el a hálón egy sarkot: az app kirakja a kockát, a végén pedig azt a sarkot kézzel kell helyre csavarni.",
+    err_twist: "Az egyik sarok elforgatottnak tűnik – ez rendes forgatással nem jöhet létre. Nézd át a villogó sarkokat: ha minden egyezik a kockáddal, akkor a kockádon egy sarok tényleg el van csavarva. Ilyenkor a „🔄 Sarok” eszközzel forgass el a hálón egy sarkot: az app kirakja a kockát, a végén pedig azt a sarkot kézzel kell helyre csavarni. Ez véletlenül is megtörténhet, akkor is, ha senki nem szedte szét a kockát.",
     err_flip: "Az egyik élkocka megfordítottnak tűnik – ez rendes forgatással nem jöhet létre. Nézd át a villogó éleket: ha minden egyezik a kockáddal, akkor egy él tényleg meg van fordítva. Ilyenkor a „↔ Él” eszközzel fordíts meg a hálón egy élt: az app kirakja a kockát, a végén azt az élt kézzel kell helyre fordítani.",
     err_swap: 'Két darab felcserélve látszik. Nézd át a színeket.',
     err_solver: 'Valami nem sikerült. Nézd át a színeket, és próbáld újra.',
@@ -246,6 +248,7 @@
   };
 
   D.de = {
+    btnHome: "Startseite", btnResume: "▶ Weiter lösen ({n}/{m})", holdShort: "{b} unten, {f} zu dir!",
     title: 'Rubik Magic Kid Solver',
     subtitle: 'Zeige deinen Zauberwürfel der Kamera, und ich bringe dir Schritt für Schritt bei, wie du ihn löst.',
     btnCamera: '📷 Würfel scannen', btnManual: '🎨 Farben von Hand eingeben', btnDemo: '🎲 Mit einem verdrehten Demo-Würfel ausprobieren',
@@ -256,7 +259,7 @@
     checkTitle: 'Stimmen die Farben?', checkHelp: 'Wähle eine Farbe und tippe dann auf die falschen Felder. Die Mittelfelder lassen sich nicht ändern.',
     checkSolve: '✅ Zeig mir, wie ich ihn löse', checkRescan: '↩ Neu scannen', err_count: 'Eine Farbe kommt zu oft oder zu selten vor. Bitte korrigiere die Farben.',
     err_piece: 'Ein Steinchen hat eine Farbkombination, die es auf einem echten Würfel nicht gibt. Bitte prüfe die Farben.',
-    err_twist: "Eine Ecke sieht verdreht aus – das geht durch Drehen allein nie. Prüfe die blinkenden Ecken: Wenn alle mit deinem Würfel übereinstimmen, ist an deinem Würfel wirklich eine Ecke verdreht. Dann drehe mit „🔄 Ecke“ am Netz eine Ecke: Die App löst den Würfel, und am Ende drehst du diese Ecke von Hand zurück.",
+    err_twist: "Eine Ecke sieht verdreht aus – das geht durch Drehen allein nie. Prüfe die blinkenden Ecken: Wenn alle mit deinem Würfel übereinstimmen, ist an deinem Würfel wirklich eine Ecke verdreht. Dann drehe mit „🔄 Ecke“ am Netz eine Ecke: Die App löst den Würfel, und am Ende drehst du diese Ecke von Hand zurück. Das kann aus Versehen passieren, auch wenn niemand den Würfel zerlegt hat.",
     err_flip: "Ein Kantenstein sieht umgedreht aus – das geht durch Drehen allein nie. Prüfe die blinkenden Kanten: Wenn alle stimmen, ist wirklich eine Kante umgedreht. Dann drehe mit „↔ Kante“ am Netz eine Kante um: Die App löst den Würfel, am Ende drehst du diese Kante von Hand zurück.",
     err_swap: 'Zwei Steine sehen vertauscht aus. Bitte prüfe die Farben.',
     err_solver: 'Etwas ist schiefgegangen. Bitte prüfe die Farben und versuche es noch einmal.',
@@ -367,6 +370,7 @@
   };
 
   D.fr = {
+    btnHome: "Accueil", btnResume: "▶ Continuer ({n}/{m})", holdShort: "{b} en bas, {f} face à toi !",
     title: 'Rubik Magic Kid Solver',
     subtitle: 'Montre ton Rubik’s Cube à la caméra et je t’apprends, étape par étape, à le résoudre.',
     btnCamera: '📷 Scanner mon cube', btnManual: '🎨 Saisir les couleurs à la main', btnDemo: '🎲 Essayer avec un cube de démo mélangé',
@@ -377,7 +381,7 @@
     checkTitle: 'Les couleurs sont-elles bonnes ?', checkHelp: 'Choisis une couleur, puis touche les cases fausses. Les cases centrales ne peuvent pas changer.',
     checkSolve: '✅ Montre-moi comment le résoudre', checkRescan: '↩ Scanner à nouveau', err_count: 'Une couleur apparaît trop ou pas assez souvent. Corrige les couleurs.',
     err_piece: 'Une petite pièce a un mélange de couleurs qui n’existe pas sur un vrai cube. Vérifie les couleurs.',
-    err_twist: "Un coin semble tourné – des rotations seules ne peuvent jamais faire ça. Vérifie les coins qui clignotent : si tout correspond à ton cube, c’est qu’un coin de ton cube est vraiment tourné. Alors utilise « 🔄 Coin » pour tourner un coin sur le patron : l’appli résout le cube, et à la fin tu remets ce coin en place à la main.",
+    err_twist: "Un coin semble tourné – des rotations seules ne peuvent jamais faire ça. Vérifie les coins qui clignotent : si tout correspond à ton cube, c’est qu’un coin de ton cube est vraiment tourné. Alors utilise « 🔄 Coin » pour tourner un coin sur le patron : l’appli résout le cube, et à la fin tu remets ce coin en place à la main. Cela peut arriver par accident, même si personne n’a démonté le cube.",
     err_flip: "Une arête semble retournée – des rotations seules ne peuvent jamais faire ça. Vérifie les arêtes qui clignotent : si tout correspond, une arête est vraiment retournée. Alors utilise « ↔ Arête » pour retourner une arête sur le patron : l’appli résout le cube, et à la fin tu la retournes à la main.",
     err_swap: 'Deux pièces semblent échangées. Vérifie les couleurs.',
     err_solver: 'Quelque chose s’est mal passé. Vérifie les couleurs et réessaie.',
@@ -488,6 +492,7 @@
   };
 
   D.es = {
+    btnHome: "Inicio", btnResume: "▶ Seguir resolviendo ({n}/{m})", holdShort: "¡{b} abajo, {f} hacia ti!",
     title: 'Rubik Magic Kid Solver',
     subtitle: 'Enséñale tu cubo de Rubik a la cámara y te enseñaré, paso a paso, cómo resolverlo.',
     btnCamera: '📷 Escanear mi cubo', btnManual: '🎨 Introducir los colores a mano', btnDemo: '🎲 Probar con un cubo de demostración mezclado',
@@ -498,7 +503,7 @@
     checkTitle: '¿Están bien los colores?', checkHelp: 'Elige un color y toca las casillas que estén mal. Las casillas centrales no se pueden cambiar.',
     checkSolve: '✅ Enséñame cómo resolverlo', checkRescan: '↩ Escanear de nuevo', err_count: 'Algún color aparece demasiadas veces o muy pocas. Corrige los colores.',
     err_piece: 'Una piececita tiene una mezcla de colores que no existe en un cubo real. Revisa los colores.',
-    err_twist: "Una esquina parece girada: solo con giros eso nunca puede pasar. Revisa las esquinas que parpadean: si todo coincide con tu cubo, entonces una esquina de tu cubo de verdad está girada. En ese caso usa «🔄 Esquina» para girar una esquina en el esquema: la app resolverá el cubo y al final giras esa esquina a mano.",
+    err_twist: "Una esquina parece girada: solo con giros eso nunca puede pasar. Revisa las esquinas que parpadean: si todo coincide con tu cubo, entonces una esquina de tu cubo de verdad está girada. En ese caso usa «🔄 Esquina» para girar una esquina en el esquema: la app resolverá el cubo y al final giras esa esquina a mano. Puede pasar sin querer, aunque nadie haya desmontado el cubo.",
     err_flip: "Una arista parece volteada: solo con giros eso nunca puede pasar. Revisa las aristas que parpadean: si todo coincide, una arista de verdad está volteada. Entonces usa «↔ Arista» para voltear una arista en el esquema: la app resolverá el cubo y al final la volteas a mano.",
     err_swap: 'Dos piezas parecen intercambiadas. Revisa los colores.',
     err_solver: 'Algo salió mal. Revisa los colores e inténtalo de nuevo.',
@@ -609,6 +614,7 @@
   };
 
   D.it = {
+    btnHome: "Pagina iniziale", btnResume: "▶ Continua ({n}/{m})", holdShort: "{b} in basso, {f} verso di te!",
     title: 'Rubik Magic Kid Solver',
     subtitle: 'Mostra il tuo cubo di Rubik alla fotocamera e ti insegnerò, passo dopo passo, come risolverlo.',
     btnCamera: '📷 Scansiona il mio cubo', btnManual: '🎨 Inserisci i colori a mano', btnDemo: '🎲 Prova con un cubo dimostrativo mescolato',
@@ -619,7 +625,7 @@
     checkTitle: 'I colori sono giusti?', checkHelp: 'Scegli un colore e tocca i quadrati sbagliati. I quadrati centrali non si possono cambiare.',
     checkSolve: '✅ Mostrami come risolverlo', checkRescan: '↩ Scansiona di nuovo', err_count: 'Un colore compare troppe volte o troppo poche. Correggi i colori.',
     err_piece: 'Un pezzetto ha una combinazione di colori che non esiste su un cubo vero. Controlla i colori.',
-    err_twist: "Un angolo sembra ruotato: con le sole rotazioni non può mai succedere. Controlla gli angoli che lampeggiano: se corrispondono tutti al tuo cubo, allora un angolo del tuo cubo è davvero ruotato. In tal caso usa «🔄 Angolo» per ruotare un angolo sullo schema: l’app risolve il cubo e alla fine rimetti a posto quell’angolo a mano.",
+    err_twist: "Un angolo sembra ruotato: con le sole rotazioni non può mai succedere. Controlla gli angoli che lampeggiano: se corrispondono tutti al tuo cubo, allora un angolo del tuo cubo è davvero ruotato. In tal caso usa «🔄 Angolo» per ruotare un angolo sullo schema: l’app risolve il cubo e alla fine rimetti a posto quell’angolo a mano. Può succedere per sbaglio, anche se nessuno ha smontato il cubo.",
     err_flip: "Uno spigolo sembra capovolto: con le sole rotazioni non può mai succedere. Controlla gli spigoli che lampeggiano: se corrispondono tutti, uno spigolo è davvero capovolto. Allora usa «↔ Spigolo» per capovolgere uno spigolo sullo schema: l’app risolve il cubo e alla fine lo capovolgi a mano.",
     err_swap: 'Due pezzi sembrano scambiati. Controlla i colori.',
     err_solver: 'Qualcosa è andato storto. Controlla i colori e riprova.',
@@ -730,6 +736,7 @@
   };
 
   D.pl = {
+    btnHome: "Strona główna", btnResume: "▶ Układaj dalej ({n}/{m})", holdShort: "{b} na dole, {f} do ciebie!",
     title: 'Rubik Magic Kid Solver',
     subtitle: 'Pokaż swoją kostkę Rubika kamerze, a krok po kroku nauczę Cię, jak ją ułożyć.',
     btnCamera: '📷 Zeskanuj moją kostkę', btnManual: '🎨 Wpisz kolory ręcznie', btnDemo: '🎲 Wypróbuj na pomieszanej kostce demo',
@@ -740,7 +747,7 @@
     checkTitle: 'Czy kolory są dobre?', checkHelp: 'Wybierz kolor, a potem dotknij błędnych pól. Środkowych pól nie można zmieniać.',
     checkSolve: '✅ Pokaż, jak to ułożyć', checkRescan: '↩ Skanuj ponownie', err_count: 'Któryś kolor występuje za często lub za rzadko. Popraw kolory.',
     err_piece: 'Jeden element ma połączenie kolorów, które nie istnieje na prawdziwej kostce. Sprawdź kolory.',
-    err_twist: "Jeden narożnik wygląda na przekręcony – samymi obrotami nigdy się tak nie stanie. Sprawdź migające narożniki: jeśli wszystkie zgadzają się z kostką, to w Twojej kostce naprawdę jeden narożnik jest przekręcony. Wtedy narzędziem „🔄 Narożnik” obróć jeden narożnik na siatce: aplikacja rozwiąże kostkę, a na końcu przekręcisz ten narożnik ręcznie.",
+    err_twist: "Jeden narożnik wygląda na przekręcony – samymi obrotami nigdy się tak nie stanie. Sprawdź migające narożniki: jeśli wszystkie zgadzają się z kostką, to w Twojej kostce naprawdę jeden narożnik jest przekręcony. Wtedy narzędziem „🔄 Narożnik” obróć jeden narożnik na siatce: aplikacja rozwiąże kostkę, a na końcu przekręcisz ten narożnik ręcznie. Może się to zdarzyć przypadkiem, nawet jeśli nikt nie rozkładał kostki.",
     err_flip: "Jedna krawędź wygląda na odwróconą – samymi obrotami nigdy się tak nie stanie. Sprawdź migające krawędzie: jeśli wszystkie się zgadzają, jedna krawędź naprawdę jest odwrócona. Wtedy narzędziem „↔ Krawędź” odwróć jedną krawędź na siatce: aplikacja rozwiąże kostkę, a na końcu odwrócisz ją ręcznie.",
     err_swap: 'Dwa elementy wyglądają na zamienione miejscami. Sprawdź kolory.',
     err_solver: 'Coś poszło nie tak. Sprawdź kolory i spróbuj jeszcze raz.',
