@@ -121,6 +121,10 @@
       Object.keys(c.faces).forEach(function (f) { c.faces[f].el.classList.add('cv-hl'); });
     });
   };
+  /* megjelöl néhány matricát (index szerint) */
+  CubeView.prototype.mark = function (idxs) {
+    this.cubies.forEach(function (c) { Object.keys(c.faces).forEach(function (f) { c.faces[f].el.classList.toggle('cv-hl', idxs.indexOf(c.faces[f].idx) >= 0); }); });
+  };
   /* több lépés egymás után; onStep(i) minden lépés előtt; cancelToken: {stop:false} */
   CubeView.prototype.play = function (moves, onStep, token, ms) {
     var self = this, i = 0;

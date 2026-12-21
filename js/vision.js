@@ -154,16 +154,32 @@
   function sampleSquare(data, w, h, sq) {
     var out = [], cell = sq.size / 3;
     for (var r = 0; r < 3; r++) for (var c = 0; c < 3; c++) {
-      var cx = sq.x + (c + 0.5) * cell, cy = sq.y + (r + 0.5) * cell, half = cell * 0.18;
-      var R = [], G = [], B = [];
-      var step = Math.max(1, Math.floor(half / 4));
-      for (var y = Math.floor(cy - half); y <= cy + half; y += step) for (var x = Math.floor(cx - half); x <= cx + half; x += step) {
+      var cx = sq.x + (c + 0.5) * cell, cy = sq.y + (r + 0.5) * cell, half = cell * 0.3;
+      var P = [];
+      var step = Math.max(1, half / 5);
+      for (var j = -5; j <= 5; j++) for (var i = -5; i <= 5; i++) {
+        var x = Math.round(cx + i * step), y = Math.round(cy + j * step);
         if (x < 0 || y < 0 || x >= w || y >= h) continue;
-        var o = (y * w + x) * 4; R.push(data[o]); G.push(data[o + 1]); B.push(data[o + 2]);
+        var o = (y * w + x) * 4; P.push([data[o], data[o + 1], data[o + 2]]);
       }
-      out.push([med(R), med(G), med(B)]);
+      out.push(dominant(P));
     }
     return out;
+  }
+  /* A képpontok leggyakoribb színe: a legtöbb hasonló szomszéddal bíró pont környezetének átlaga. A kisebbségben lévő zavarokat
+     (márkajel a fehér közepén, fénycsillanás, fekete rés) így nem keveri bele, míg a sima medián igen. */
+  function dominant(P) {
+    if (!P.length) return [0, 0, 0];
+    var best = -1, res = P[0], i, j;
+    for (i = 0; i < P.length; i++) {
+      var n = 0, r = 0, g = 0, b = 0, p = P[i];
+      for (j = 0; j < P.length; j++) {
+        var q = P[j], dr = p[0] - q[0], dg = p[1] - q[1], db = p[2] - q[2];
+        if (dr * dr + dg * dg + db * db < 1600) { n++; r += q[0]; g += q[1]; b += q[2]; }
+      }
+      if (n > best) { best = n; res = [r / n, g / n, b / n]; }
+    }
+    return res;
   }
   function med(a) { if (!a.length) return 0; a.sort(function (x, y) { return x - y; }); return a[a.length >> 1]; }
 
@@ -223,6 +239,6 @@
     return { face: face, distinct: face ? nd : 0, near: near, dark: dark };
   }
 
-  var API = { toLin: toLin, fromLin: fromLin, centreMatches: centreMatches, frameDiff: frameDiff, frameDiffRobust: frameDiffRobust, medianOf: medianOf, looksLikeFace: looksLikeFace, classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
+  var API = { dominant: dominant, toLin: toLin, fromLin: fromLin, centreMatches: centreMatches, frameDiff: frameDiff, frameDiffRobust: frameDiffRobust, medianOf: medianOf, looksLikeFace: looksLikeFace, classify: classify, nominalGuess: nominalGuess, sampleSquare: sampleSquare, rgb2lab: rgb2lab, NOMINAL: NOMINAL, hungarian: hungarian, dist: dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Vision = API;
 })(typeof window !== 'undefined' ? window : globalThis);

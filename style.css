@@ -68,7 +68,6 @@ p { margin: 0 0 10px; }
 .item { border-top: 1px dashed var(--line); padding: 8px 0; }
 .item h4 { margin: 0 0 4px; font-size: 1rem; }
 .mv { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 8px; }
-.mv.active { background: #fff3c4; }
 .mv code { display: inline-block; min-width: 2.2em; text-align: center; font-weight: 800; background: #1c2230; color: #fff; border-radius: 7px; padding: 1px 6px; }
 .prog { height: 8px; background: #e3e7f2; border-radius: 6px; overflow: hidden; margin: 8px 0 12px; }
 .prog i { display: block; height: 100%; background: var(--ok); }
@@ -87,18 +86,10 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 }
 
 .cv-st.cv-hl { box-shadow: inset 0 0 0 4px rgba(255,255,255,.95), inset 0 0 0 7px #1c2230; }
-.player { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-.player .btn { padding: 10px 14px; }
-.speed { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
-.speed .mode { padding: 4px 10px; }
-.mvcount { font-weight: 700; margin: 4px 0; }
-.rep { color: var(--accent2); font-weight: 700; margin-left: 6px; }
-.stepcheck { background: #e9f9ef; border: 1px solid #a6e0bb; border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
 
 .cv-scene:focus-visible { outline: 3px solid #111; outline-offset: 2px; }
 [aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .stage:focus { outline: none; }
-.mv.active::before { content: "▶"; margin-right: 2px; }
 
 /* ---- egyszerű, gyerekbarát beolvasás ---- */
 .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -150,16 +141,6 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px s
 header h1 { flex: 1; }
 .btn.go { background: #13803b; }
 .btn.go:hover { background: #0f6a31; }
-.holdline { margin: 2px 0 0; font-size: .95rem; }
-.nowline { min-height: 96px; }
-.nowline .stepcheck { margin: 4px 0; padding: 8px 10px; font-size: .95rem; line-height: 1.35; }
-.mvnow { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 700; }
-.mvnow:empty { display: none; }
-.mvnow code { flex: none; min-width: 2.2em; text-align: center; background: #1c2230; color: #fff; border-radius: 8px; padding: 2px 8px; }
-.guide .player { flex-wrap: nowrap; }
-.guide .player .btn { flex: none; min-width: 52px; }
-.guide .player #bPlay { flex: 1; }
-.guide .stepnav { margin: 0 0 12px; }
 @media (max-width: 480px) {
   header { padding: 6px 10px; gap: 8px; }
   header h1 { font-size: 1rem; line-height: 1.2; }
@@ -170,3 +151,15 @@ header h1 { flex: 1; }
   .guide .prog { margin: 0 0 6px; }
   .palette { gap: 6px; }
 }
+
+/* ---- egy mozdulat, egy nagy gomb ---- */
+.btn small { display: block; font-size: .85rem; font-weight: 500; opacity: .9; }
+.homebtn.on { border-color: var(--accent); }
+.more { margin: 10px 0; }
+.more summary { padding: 8px 0; }
+.ghead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.guide .nowline { min-height: 76px; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.say { font-size: 1.35rem; font-weight: 800; line-height: 1.25; }
+.smallrow { text-align: center; margin: 6px 0; }
+.smallrow .mode { min-height: 44px; padding: 8px 18px; }
+.cv-st.cv-hl { box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 7px #1c2230; }
